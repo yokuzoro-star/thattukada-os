@@ -33,6 +33,7 @@ const ctx = {
 };
 
 async function boot() {
+  registerSW(); // cache the app for offline use right away, even before setup
   try {
     const repo = new Repo(new IdbAdapter());
     await repo.init();
@@ -79,7 +80,6 @@ export async function startApp() {
   updatePill();
   runSync();
   dailyChores();
-  registerSW();
 }
 
 async function dailyChores() {
