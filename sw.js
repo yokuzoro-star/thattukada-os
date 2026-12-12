@@ -1,7 +1,7 @@
 // Service worker: makes the app open with no internet (offline app shell).
 // Business data is in IndexedDB, not here. Cloud (Supabase) requests are never cached.
 // IMPORTANT: bump VERSION on every deployment so devices download the new files.
-const VERSION = 'v2.0.3';
+const VERSION = 'v2.0.4';
 const CACHE = `thattukada-os-${VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest',

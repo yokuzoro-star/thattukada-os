@@ -7,6 +7,25 @@
 // Writes are only possible through the sync_push() SQL function, which enforces the
 // append-only and conflict rules on the server.
 
+/**
+ * Checks project details before saving them. Returns an error message, or null if OK.
+ * Only the public key (new "publishable" sb_publishable_… or legacy "anon" JWT) may be used in the app.
+ */
+export function checkCloudConfig({ url, anonKey } = {}) {
+  if (!/^https:\/\/[^/\s]+/.test(String(url || '').trim())) return 'Project URL must start with https://';
+  const key = String(anonKey || '').trim();
+  if (!key) return 'Paste the public key (Supabase → Project Settings → API Keys → Publishable key)';
+  if (key.startsWith('sb_secret_')) return 'That is the SECRET key. Never put it in the app: use the Publishable key instead.';
+  const parts = key.split('.');
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload.role === 'service_role') return 'That is the service_role (secret) key. Never put it in the app: use the anon / publishable key.';
+    } catch { /* not a JWT: let the server decide */ }
+  }
+  return null;
+}
+
 export class SupabaseCloud {
   /** config: { url, anonKey }, store: { get(key), set(key, value) } for the session */
   constructor(config, store) {

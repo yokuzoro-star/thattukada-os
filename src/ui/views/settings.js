@@ -6,7 +6,7 @@ import { getSettings } from '../../domain/common.js';
 import { setPin, hasPin, verifyPin } from '../../domain/auth.js';
 import { thisDevice, registerDevice, adoptShop } from '../../domain/setup.js';
 import { exportBackup, restoreBackup, autoBackup, importLegacy } from '../../domain/backup.js';
-import { SupabaseCloud } from '../../sync/supabase-adapter.js';
+import { SupabaseCloud, checkCloudConfig } from '../../sync/supabase-adapter.js';
 import { fmtDateTime, todayIST } from '../../core/time.js';
 import { uuid } from '../../core/ids.js';
 
@@ -145,7 +145,7 @@ async function cloud(body, ctx, rerender) {
     <form class="card stack" data-cfg>
       <h3>1. Supabase project</h3>
       <label class="field">Project URL<input name="url" value="${config.url || ''}" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
-      <label class="field">Anon (public) key<input name="anonKey" value="${config.anonKey || ''}" autocomplete="off"></label>
+      <label class="field">Public key (Publishable, or legacy anon)<input name="anonKey" value="${config.anonKey || ''}" autocomplete="off"></label>
       <div class="row end"><button class="btn">Save project</button></div>
     </form>
     ${config.url ? html`<form class="card stack" data-auth>
@@ -161,7 +161,8 @@ async function cloud(body, ctx, rerender) {
     e.preventDefault();
     if (!(await ownerGate(ctx, 'Change cloud settings'))) return;
     const v = formValues(e.target);
-    if (!/^https:\/\/.+/.test(v.url.trim())) return toast('Project URL must start with https://', { error: true });
+    const bad = checkCloudConfig(v);
+    if (bad) return toast(bad, { error: true });
     await repo.setMeta('cloud_config', { url: v.url.trim(), anonKey: v.anonKey.trim() });
     await ctx.connectCloud({ silent: true });
     toast('Saved'); rerender();

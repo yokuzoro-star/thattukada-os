@@ -2,7 +2,7 @@
 import { html, setHTML, $, showError, toast, paiseFrom, formValues } from '../dom.js';
 import { setupShop, joinShop, registerDevice } from '../../domain/setup.js';
 import { listProducts, saveProduct } from '../../domain/products.js';
-import { SupabaseCloud } from '../../sync/supabase-adapter.js';
+import { SupabaseCloud, checkCloudConfig } from '../../sync/supabase-adapter.js';
 import { SyncEngine } from '../../sync/sync-engine.js';
 
 export async function render(root, ctx) {
@@ -96,7 +96,7 @@ export async function render(root, ctx) {
           <h2>Join your shop from the cloud</h2>
           <p class="small muted">Use the same Supabase project details and login that were set up on the first device (Settings → Cloud sync).</p>
           <label class="field">Supabase project URL<input name="url" required placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
-          <label class="field">Supabase anon (public) key<input name="anonKey" required autocomplete="off"></label>
+          <label class="field">Supabase public key (Publishable, or legacy anon)<input name="anonKey" required autocomplete="off"></label>
           <div class="form-grid two">
             <label class="field">Email<input name="email" type="email" required autocomplete="username"></label>
             <label class="field">Password<input name="password" type="password" required autocomplete="current-password"></label>
@@ -120,6 +120,8 @@ export async function render(root, ctx) {
       try {
         const repo = ctx.repo;
         const config = { url: v.url.trim(), anonKey: v.anonKey.trim() };
+        const bad = checkCloudConfig(config);
+        if (bad) throw new Error(bad);
         const store = { get: (k) => repo.getMeta(k), set: (k, val) => repo.setMeta(k, val) };
         const cloud = new SupabaseCloud(config, store);
         setHTML(msg, html`<div class="notice">Signing in…</div>`);
