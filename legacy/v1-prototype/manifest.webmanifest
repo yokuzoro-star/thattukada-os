@@ -1,0 +1,10 @@
+{
+  "name": "Thattukada OS",
+  "short_name": "Thattukada",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f3",
+  "theme_color": "#17251f",
+  "description": "Offline-first shop management for Rameshannan's Thattukada",
+  "icons": []
+}

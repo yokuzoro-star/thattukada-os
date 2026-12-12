@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17251f"><meta name="description" content="Thattukada OS - offline-first shop management">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+<title>Thattukada OS</title>
+</head>
+<body>
+<header class="topbar"><div><div class="eyebrow">SHOP MANAGEMENT</div><h1>Rameshannan's Thattukada</h1></div><span id="connection" class="pill">Checking…</span></header>
+<nav class="tabs" id="tabs">
+<button data-page="dashboard" class="active">Overview</button><button data-page="billing">Billing</button><button data-page="stock">Stock</button><button data-page="expenses">Expenses</button><button data-page="reports">Reports</button><button data-page="settings">Settings</button>
+</nav>
+<main>
+<section id="dashboard" class="page active">
+<div class="section-head"><div><div class="eyebrow">BUSINESS OVERVIEW</div><h2>Today at a glance</h2></div><span id="todayLabel" class="muted"></span></div>
+<div class="metrics"><article class="metric"><span>Today's sales</span><strong id="todaySales">₹0</strong></article><article class="metric"><span>Bills / orders</span><strong id="todayBills">0</strong></article><article class="metric"><span>Expenses today</span><strong id="todayExpenses">₹0</strong></article><article class="metric"><span>Estimated contribution*</span><strong id="todayContribution">₹0</strong></article></div>
+<div class="panel"><h3>Quick actions</h3><div class="quick"><button class="primary" data-go="billing">＋ New bill</button><button data-go="stock">＋ Update stock</button><button data-go="expenses">＋ Add expense</button></div></div>
+<div class="panel"><h3>Recent bills</h3><div id="recentBills" class="empty">No bills recorded yet.</div></div>
+<p class="note">*Estimated contribution = sales less recipe ingredient costs for items with configured recipes. It is not net profit; overheads, wastage and stock adjustments also matter.</p>
+</section>
+
+<section id="billing" class="page">
+<div class="section-head"><div><div class="eyebrow">POINT OF SALE</div><h2>New billing</h2></div><button id="quickMode" class="small">Quick total</button></div>
+<div class="billing-layout">
+<div class="panel"><h3>Menu</h3><div id="productGrid" class="product-grid"></div></div>
+<div class="panel"><h3 id="cartTitle">Current bill</h3><div id="cart" class="cart empty">Tap products to add them.</div>
+<div class="bill-total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
+<div class="form-grid"><label>Payment<select id="payment"><option>Cash</option><option>UPI</option><option>Credit</option><option>Other</option></select></label><label>Customer (optional)<input id="customer" placeholder="Customer name"></label></div>
+<div class="actions"><button id="clearCart" class="secondary">Clear</button><button id="completeBill" class="primary">Complete bill</button></div></div>
+</div>
+<div id="quickPanel" class="panel hidden"><h3>Quick total sale</h3><div class="form-grid"><label>Amount (₹)<input id="quickAmount" type="number" min="0" step="0.5" placeholder="Enter total"></label><label>Payment<select id="quickPayment"><option>Cash</option><option>UPI</option><option>Credit</option><option>Other</option></select></label></div><button id="saveQuick" class="primary">Save quick sale</button></div>
+</section>
+
+<section id="stock" class="page">
+<div class="section-head"><div><div class="eyebrow">INVENTORY CONTROL</div><h2>Stock management</h2></div></div>
+<div class="panel"><h3>Add / update raw material</h3><div class="form-grid four"><label>Ingredient<input id="ingName" placeholder="e.g. Milk"></label><label>Unit<input id="ingUnit" placeholder="L, kg, pcs"></label><label>Current quantity<input id="ingQty" type="number" min="0" step="0.01"></label><label>Low-stock alert at<input id="ingLow" type="number" min="0" step="0.01"></label></div><button id="saveIngredient" class="primary">Save ingredient</button></div>
+<div class="panel"><h3>Record stock purchase / adjustment</h3><div class="form-grid four"><label>Ingredient<select id="moveIngredient"></select></label><label>Movement<select id="moveType"><option value="purchase">Purchase (+)</option><option value="adjust">Adjustment (+/-)</option><option value="waste">Wastage (-)</option></select></label><label>Quantity<input id="moveQty" type="number" step="0.01"></label><label>Total cost (₹)<input id="moveCost" type="number" min="0" step="0.01"></label></div><button id="recordMovement" class="primary">Record movement</button></div>
+<div class="panel"><h3>Raw material stock</h3><div id="stockTable" class="table-wrap empty">No ingredients added yet.</div></div>
+<div class="panel"><h3>Finished product stock (optional manual tracking)</h3><p class="muted smalltext">Track ready-made items or packaged goods separately. Prepared food is better costed through recipes and ingredient usage.</p><div class="form-grid"><label>Product<input id="finishedName" placeholder="Product name"></label><label>Quantity<input id="finishedQty" type="number" step="1"></label><button id="saveFinished" class="primary">Save finished stock</button></div><div id="finishedTable" class="table-wrap empty">No finished stock tracked.</div></div>
+</section>
+
+<section id="expenses" class="page">
+<div class="section-head"><div><div class="eyebrow">CASH CONTROL</div><h2>Expenses</h2></div></div>
+<div class="panel"><h3>Add expense</h3><div class="form-grid four"><label>Description<input id="expenseDesc" placeholder="Gas, rent, transport…"></label><label>Category<select id="expenseCategory"><option>Ingredients / purchases</option><option>Gas</option><option>Electricity</option><option>Rent</option><option>Wages</option><option>Transport</option><option>Packaging</option><option>Repairs</option><option>Other</option></select></label><label>Amount (₹)<input id="expenseAmount" type="number" min="0" step="0.01"></label><label>Payment<select id="expensePayment"><option>Cash</option><option>UPI</option><option>Other</option></select></label></div><button id="saveExpense" class="primary">Save expense</button></div>
+<div class="panel"><h3>Expense history</h3><div id="expenseTable" class="table-wrap empty">No expenses recorded.</div></div>
+</section>
+
+<section id="reports" class="page">
+<div class="section-head"><div><div class="eyebrow">BUSINESS PERFORMANCE</div><h2>Reports</h2></div></div>
+<div class="panel"><div class="form-grid"><label>Period<select id="reportPeriod"><option value="day">Today</option><option value="month">This month</option><option value="year">This year</option><option value="all">All time</option></select></label><button id="refreshReports" class="primary">Generate report</button></div><div class="metrics report-metrics"><article class="metric"><span>Sales revenue</span><strong id="rSales">₹0</strong></article><article class="metric"><span>Recorded expenses</span><strong id="rExpenses">₹0</strong></article><article class="metric"><span>Recipe cost estimate</span><strong id="rCost">₹0</strong></article><article class="metric"><span>Estimated result</span><strong id="rResult">₹0</strong></article></div><p class="note">Estimated result = sales − recipe cost − recorded operating expenses. Ingredient purchase expenses must not be counted again if recipe consumption is already included. Purchases are tracked as inventory cash outflow; this simple report excludes purchase-category expenses from the expense deduction to reduce double counting. Accurate accounting needs opening/closing stock valuation.</p><div id="salesBreakdown"></div></div>
+<div class="panel"><h3>Sales by product</h3><div id="productReport" class="table-wrap empty">No sales yet.</div></div>
+</section>
+
+<section id="settings" class="page">
+<div class="section-head"><div><div class="eyebrow">CONFIGURATION & SAFETY</div><h2>Settings & backup</h2></div></div>
+<div class="panel"><h3>Menu prices</h3><p class="muted smalltext">Set your actual selling prices before using the app for live billing.</p><div id="priceEditor"></div><button id="savePrices" class="primary">Save prices</button></div>
+<div class="panel"><h3>Recipe costing (optional)</h3><p class="muted smalltext">Enter ingredient quantities used for one serving. Cost is calculated from the latest purchase cost per unit. Add ingredients and prices accurately first.</p><div id="recipeEditor"></div><button id="saveRecipes" class="primary">Save recipes</button></div>
+<div class="panel"><h3>Backup & restore</h3><p class="muted smalltext">Export a JSON backup regularly and keep a copy somewhere safe. Restore replaces the data on this device.</p><div class="actions"><button id="exportData" class="primary">Export backup</button><label class="file-button">Import backup<input id="importData" type="file" accept="application/json"></label></div><button id="clearData" class="danger">Delete all local data</button></div>
+<div class="panel"><h3>Sync status</h3><p id="syncStatus">Version 1 stores data on this device. Cloud sync is not configured.</p><p class="note">To use both phone and PC with the same live data, a cloud backend and secure sign-in must be configured. Do not assume a backup file is live synchronization.</p></div>
+</section>
+</main>
+<div id="toast" role="status" class="toast"></div>
+<script src="app.js"></script>
+</body></html>

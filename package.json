@@ -1,0 +1,14 @@
+{
+  "name": "thattukada-os",
+  "version": "2.0.2",
+  "private": true,
+  "description": "Offline-first billing & business management PWA for Rameshannan's Thattukada",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "node tools/serve.mjs 8080",
+    "icons": "node tools/make-icons.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

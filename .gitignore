@@ -1,0 +1,8 @@
+node_modules/
+.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db
+thattukada-os-web.zip
+thattukada-os-web/
+thattukada/

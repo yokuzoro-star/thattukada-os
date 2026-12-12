@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173d2b">
+  <meta name="description" content="Thattukada OS — offline-first billing and shop management for Rameshannan's Thattukada">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="src/ui/styles.css">
+  <title>Thattukada OS</title>
+</head>
+<body>
+  <div id="app" class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation"></aside>
+    <div class="main-col">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">T</div>
+          <div>
+            <div class="brand-name" id="shopName">Thattukada OS</div>
+            <div class="brand-sub" id="pageTitle">Loading…</div>
+          </div>
+        </div>
+        <button class="sync-pill" id="syncPill" type="button" title="Sync status">…</button>
+      </header>
+      <main id="view" class="view" tabindex="-1">
+        <div class="boot">Opening Thattukada OS…</div>
+      </main>
+    </div>
+    <nav class="bottom-nav" id="bottomNav" aria-label="Quick navigation"></nav>
+  </div>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="printArea" class="print-area"></div>
+  <noscript>Thattukada OS needs JavaScript enabled.</noscript>
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
