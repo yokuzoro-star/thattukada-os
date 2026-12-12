@@ -198,6 +198,7 @@ grant execute on function public.create_shop(text, text) to authenticated;
 revoke all on function public.add_shop_member(text, text, text) from public, anon;
 grant execute on function public.add_shop_member(text, text, text) to authenticated;
 grant execute on function public.my_shops() to authenticated;
+grant execute on function public.is_shop_member(text) to authenticated; -- used by the read policies
 grant select on public.sync_records, public.shops, public.shop_members to authenticated;
 
 -- ---------------------------------------------------------------- typed reporting views
