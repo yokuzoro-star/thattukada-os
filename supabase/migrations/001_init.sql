@@ -232,3 +232,11 @@ select shop_id, id, (data->>'business_date')::date as business_date, data->>'ite
 from public.sync_records where table_name = 'inventory_movements';
 
 grant select on public.v_bills, public.v_bill_items, public.v_payments, public.v_expenses, public.v_inventory_movements to authenticated;
+
+-- ---------------------------------------------------------------- hardening
+-- Signed-out (anon) callers get nothing; signed-in users may only read (RLS) and write via sync_push.
+revoke all on public.sync_records, public.shops, public.shop_members,
+  public.v_bills, public.v_bill_items, public.v_payments, public.v_expenses, public.v_inventory_movements from anon;
+revoke insert, update, delete, truncate, references, trigger on public.sync_records, public.shops, public.shop_members from authenticated;
+revoke all on function public.my_shops(), public.is_shop_member(text), public.table_kind(text), public.protect_append_only() from public, anon;
+grant execute on function public.my_shops(), public.is_shop_member(text) to authenticated;
