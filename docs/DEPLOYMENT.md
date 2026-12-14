@@ -93,9 +93,11 @@ set up section 5 and then choose **Join my shop from the cloud** on the PC.
 
 ## 5. Cloud sync with Supabase (optional, free tier)
 
-Cloud sync was written and tested against an in-memory server that follows the same
-rules. It has **not yet been run against a real Supabase project** (see
-[LIMITATIONS.md](LIMITATIONS.md)). Test it with a few bills before relying on it.
+Cloud sync was tested on 14-12-2026 against a real free-tier Supabase project (Mumbai)
+with two separate browser profiles acting as two devices: uploads, downloads, joining,
+duplicate protection and price conflicts all worked (details in [TESTING.md](TESTING.md)).
+It has not yet been tested between a real phone and the PC, so make a few bills on each
+before relying on it.
 
 ### 5.1 Create the project
 
@@ -104,18 +106,26 @@ rules. It has **not yet been run against a real Supabase project** (see
    somewhere safe (the app never needs it).
 2. **SQL Editor → New query** → paste the whole of
    [`supabase/migrations/001_init.sql`](../supabase/migrations/001_init.sql) → **Run**.
-   It should finish without errors.
+   It should finish with "Success. No rows returned". (Supabase warns about "destructive
+   operations" because of the `drop trigger if exists` / `revoke` lines; on a new project
+   that is safe.) The script grants all access it needs itself, so it works whether or not
+   *Grant API access to new tables automatically* was ticked when creating the project.
 3. **Authentication → Providers → Email**: leave enabled.
    - Either keep **Confirm email** on and set **Authentication → URL Configuration → Site
      URL** to your GitHub Pages address, so the confirmation link opens correctly;
    - or turn **Confirm email** off (simplest when only the family uses the shop logins).
-4. **Project Settings → API**: copy the **Project URL** and the **anon public** key.
-   Never put the `service_role` key into the app.
+4. **Project Settings → API Keys**: copy the **Publishable key** (`sb_publishable_…`) and the
+   Project URL (`https://<project-ref>.supabase.co`, shown on the project home page). Older
+   projects show a legacy **anon** key instead, which also works. Never put the **secret** /
+   `service_role` key into the app: the app refuses it.
+5. After every device has its login, you can turn off **Authentication → Sign In /
+   Providers → Allow new users to sign up**, so nobody else can create accounts in your
+   project. Existing logins keep working.
 
 ### 5.2 Connect the first device (normally the shop phone)
 
 Settings → **Cloud sync**:
-1. Paste the Project URL and anon key → **Save project**.
+1. Paste the Project URL and Publishable key → **Save project**.
 2. Enter an email and password → **Create account** (confirm the email if required), then **Sign in**.
 3. **Connect "<shop name>" to the cloud.** This creates the shop in the cloud and uploads
    all existing records.
@@ -125,7 +135,7 @@ Settings → **Cloud sync**:
 ### 5.3 Join from the second device (the PC)
 
 On a fresh install choose **Join my shop from the cloud**. Enter the same Project URL,
-anon key, email and password, your name and a **different device letter** (for example
+Publishable key, email and password, your name and a **different device letter** (for example
 `D`), then **Sign in & download data**.
 
 To use a separate login for the second device, create it with **Create account** on

@@ -129,7 +129,8 @@ real identity is a UUID.
   is restricted by Row Level Security to members of the shop. Writes go only through the
   `sync_push` function, which re-checks membership, validates each record's `shop_id`
   and decides append-only vs mutable on the server (it never trusts the client). The
-  anon key in the app is public by design. The service-role key is never used by the app.
+  public (Publishable / anon) key in the app is public by design; signed-out callers have
+  no table or function access at all. A secret / service-role key is refused by the app.
 - **Owner PIN** (4–8 digits) is stored only as a salted PBKDF2-SHA256 hash (100,000
   iterations) and synced with settings. It gates discounts, refunds / cancellations,
   price / recipe edits, settings and erasing the device. Discounts, refunds and

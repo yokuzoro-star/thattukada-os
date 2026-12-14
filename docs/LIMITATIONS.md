@@ -9,17 +9,17 @@
 | Recipes and ingredient purchases / opening stock | Products → Recipe, Inventory, Purchases | Ingredient costing, automatic stock deduction, real gross profit (until then the P&L is marked as an estimate) |
 | Minimum stock per ingredient | Inventory → Edit | Low-stock alerts |
 | GitHub repository with Pages enabled | [DEPLOYMENT.md §2](DEPLOYMENT.md#2-publish-on-github-pages-https-free) | HTTPS address for the phone (offline mode and PIN need HTTPS) |
-| Supabase project URL + anon key + an email login | [DEPLOYMENT.md §5](DEPLOYMENT.md#5-cloud-sync-with-supabase-optional-free-tier) | Phone ↔ PC sync. No credentials are included, and none were invented |
+| Supabase project URL + Publishable (public) key + an email login | [DEPLOYMENT.md §5](DEPLOYMENT.md#5-cloud-sync-with-supabase-optional-free-tier) | Phone ↔ PC sync. No credentials are included, and none were invented |
 | Bump `VERSION` in `sw.js` | every deploy | Devices picking up new versions |
 
 ## Not verified (implemented, but not proven in a real environment)
 
-- **Supabase cloud sync has not been run against a real Supabase project.** The SQL
-  (`supabase/migrations/001_init.sql`) has not been executed on Postgres, and the
-  `SupabaseCloud` adapter has not made a real network request. What *is* tested: the
-  sync engine (queue, retries, duplicates, conflicts, joining, adopting) against an
-  in-memory server implementing the same rules. Before relying on it: run the SQL, connect
-  both devices, make bills on each, and confirm they appear on the other.
+- **Cloud sync between a real phone and the PC.** Sync was tested against a real Supabase
+  project, but with two browser profiles on one PC, not with the Android phone over mobile
+  data. Make a few bills on each device and confirm they appear on the other before
+  relying on it.
+- **Supabase free-tier pausing.** Free projects pause after a period without activity;
+  restoring a paused project was not tested. The app keeps working offline meanwhile.
 - **Not run on a physical Android phone.** The phone layout was checked at 375 × 812 in a
   desktop Chromium engine; installing to the home screen and camera receipt photos were
   not exercised.

@@ -112,11 +112,39 @@ was test data in that browser profile only, not real shop data.
 - Sync pull cursor could, in theory, skip a late-committing upload. The cursor now trails
   recent rows (new test added).
 
+## Live cloud sync test (14-12-2026)
+
+Against a real free-tier Supabase project (Mumbai), with `001_init.sql` run in the SQL
+editor. Two separate browser profiles (`test-a.localhost`, `test-b.localhost`) acted as two
+devices, using a throwaway shop "SYNC TEST (not real)" and test prices.
+
+| Check | Result |
+|---|---|
+| Schema: 3 tables with RLS on, 3 read policies, 5 views, append-only trigger | Present |
+| Signed-out caller (public key only): read / insert tables, views, every RPC | All refused (401) |
+| Device A: create account, connect shop, 2 bills | Uploaded automatically within seconds (35 records) |
+| Re-send the same bill (lost-response retry) | `duplicate`, no second bill |
+| Re-upload a bill with a changed total | `duplicate`, cloud total unchanged |
+| Direct REST delete / update / insert with the signed-in token | Refused (403) |
+| Record for another shop, unknown table | `rejected` |
+| Push to / pull from a shop the login is not a member of | Refused / 0 rows |
+| Device B: Join from the cloud | Downloaded shop, prices and both bills |
+| Bill made on B through the billing screen | Uploaded; appeared on A after Sync now |
+| Chai price changed on B while offline and on A online | Conflict shown on B; nothing overwritten |
+| Resolve "Keep this device's" / "Keep other device's" | Both work; A follows; audit entry synced |
+| Final totals: cloud, A and B | Identical: 3 bills, ₹56 sales, ₹56 payments, Chai ₹14 |
+
+Found and fixed during this test:
+- The conflict table showed money in paise ("1500"); it now shows "₹15".
+- New Supabase projects no longer grant API access to new objects automatically; the SQL
+  now grants exactly what the app needs and revokes the defaults given to signed-out users.
+- Key field relabelled for Supabase's new "Publishable" keys; a secret / service_role key
+  is refused.
+
 ## Not tested
 
-- **Real Supabase.** No credentials or Postgres were available. The SQL migration has
-  not been executed, and `SupabaseCloud` (auth, RPC, REST pull) has not made a real
-  request. The sync engine logic is tested against `MemoryCloud`.
+- **Sync between the real phone and the PC.** The live Supabase test used two browser
+  profiles on one PC (see "Live cloud sync test" above).
 - A physical Android phone, installation from the home screen, and real printers. Layout
   was checked at phone size in a desktop Chromium engine.
 - Browsers other than Chromium (Firefox, Safari).

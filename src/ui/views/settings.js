@@ -9,6 +9,7 @@ import { exportBackup, restoreBackup, autoBackup, importLegacy } from '../../dom
 import { SupabaseCloud, checkCloudConfig } from '../../sync/supabase-adapter.js';
 import { fmtDateTime, todayIST } from '../../core/time.js';
 import { uuid } from '../../core/ids.js';
+import { fmtMoney } from '../../core/money.js';
 
 const SECTIONS = [['general', 'Shop'], ['security', 'PIN & approvals'], ['cloud', 'Cloud sync'], ['backup', 'Backup'], ['audit', 'Audit log']];
 
@@ -132,7 +133,7 @@ async function cloud(body, ctx, rerender) {
       <p class="small muted">The same item was changed on two devices before they synced. Choose which version to keep. Bills and payments never conflict — they are always kept from both devices.</p>
       ${conflicts.map((c) => html`<div class="card flat"><b>${c.store}: ${c.local?.name || c.remote?.name || c.id}</b>
         <div class="table-wrap"><table class="t"><thead><tr><th>Field</th><th>This device</th><th>Other device (cloud)</th></tr></thead><tbody>
-        ${diffKeys(c.local, c.remote).map((k) => html`<tr><td>${k}</td><td>${fmtVal(c.local?.[k])}</td><td>${fmtVal(c.remote?.[k])}</td></tr>`)}</tbody></table></div>
+        ${diffKeys(c.local, c.remote).map((k) => html`<tr><td>${k}</td><td>${fmtVal(c.local?.[k], k)}</td><td>${fmtVal(c.remote?.[k], k)}</td></tr>`)}</tbody></table></div>
         <div class="row end"><button class="btn" data-res="${c.key}|theirs">Keep other device's</button><button class="btn primary" data-res="${c.key}|mine">Keep this device's</button></div></div>`)}</div>` : ''}
     ${status ? html`<div class="card"><h3>Status</h3><div class="list">
       <div class="list-item"><div class="grow">Signed in as</div><b>${ctx.cloud.email}</b></div>
@@ -226,7 +227,9 @@ function diffKeys(a = {}, b = {}) {
   const skip = new Set(['updated_at', 'device_id', 'created_at', 'shop_id', 'id', 'pin_hash', 'pin_salt']);
   return [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter((k) => !skip.has(k) && JSON.stringify(a?.[k]) !== JSON.stringify(b?.[k]));
 }
-const fmtVal = (v) => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+// Money is stored in paise: show it as ₹ in the conflict table.
+const MONEY_KEYS = new Set(['price', 'opening_cash', 'expected_cash', 'actual_cash', 'difference']);
+const fmtVal = (v, k) => (v === null || v === undefined ? '—' : MONEY_KEYS.has(k) && Number.isInteger(v) ? fmtMoney(v) : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 // ------------------------------------------------------------------ backup
 async function backup(body, ctx, rerender) {
