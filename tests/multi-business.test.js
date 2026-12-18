@@ -241,3 +241,79 @@ test('prizes are kept apart from sales and earnings', async () => {
   assert.deepEqual(s.prizes, { pending_count: 1, pending_amount: 5000, paid_amount: 1000 });
   assert.equal(s.net_earnings, before);
 });
+
+// ------------------------------------------------------------------ Task 3: Other Sales
+import { saveOtherProduct, otherStock, sellOther, reverseOtherSale, addOtherStock, lowStockOther, otherSummary, OTHER_CATEGORIES } from '../src/domain/other-sales.js';
+
+async function stationery(repo) {
+  const pen = await saveOtherProduct(repo, { name: 'Pen', category: 'Pens', purchase_price: 600, selling_price: 1000, track_stock: true, low_stock_level: 5 });
+  const book = await saveOtherProduct(repo, { name: 'Notebook', category: 'Notebooks', purchase_price: null, selling_price: 4000 });
+  await addOtherStock(repo, { product_id: pen.id, qty: 10, type: 'opening', unit_cost: 600, business_date: '2026-12-18' });
+  return { pen, book };
+}
+
+test('other sales: price required, stock tracked, profit estimated', async () => {
+  const repo = await newDevice();
+  assert.deepEqual(OTHER_CATEGORIES, ['Pens', 'Pencils', 'Notebooks', 'Erasers', 'Other stationery', 'Miscellaneous']);
+  const { pen, book } = await stationery(repo);
+  const eraser = await saveOtherProduct(repo, { name: 'Eraser', category: 'Erasers' });
+  assert.equal(eraser.selling_price, null);
+  await assert.rejects(sellOther(repo, { items: [{ product_id: eraser.id, qty: 1 }], method: 'cash' }), (e) => e.code === 'no_price');
+  const sale = await sellOther(repo, { items: [{ product_id: pen.id, qty: 3 }, { product_id: book.id, qty: 1 }], method: 'cash' });
+  assert.equal(sale.business, 'other');
+  assert.match(sale.sale_no, /^OA261218-001$/);
+  assert.equal(sale.total, 7000);
+  const s = await otherSummary(repo, DAY);
+  assert.equal(s.revenue, 7000);
+  assert.equal(s.cost, 1800);
+  assert.equal(s.gross_profit, 5200);
+  assert.equal(s.cost_missing_lines, 1);
+  assert.equal((await otherStock(repo)).get(pen.id), 7);
+  assert.equal((await otherStock(repo)).has(book.id), false);
+});
+
+test('other sales: overselling a tracked product is refused unless allowed', async () => {
+  const repo = await newDevice();
+  const { pen } = await stationery(repo);
+  await sellOther(repo, { items: [{ product_id: pen.id, qty: 3 }], method: 'cash' });
+  await assert.rejects(sellOther(repo, { items: [{ product_id: pen.id, qty: 8 }], method: 'upi' }), (e) => e.code === 'oversell');
+  await sellOther(repo, { items: [{ product_id: pen.id, qty: 8 }], method: 'upi', allowNegative: true });
+  assert.equal((await otherStock(repo)).get(pen.id), -1);
+});
+
+test('other sales: reversal restores stock and revenue', async () => {
+  const repo = await newDevice();
+  const { pen, book } = await stationery(repo);
+  const sale = await sellOther(repo, { items: [{ product_id: pen.id, qty: 3 }, { product_id: book.id, qty: 1 }], method: 'cash' });
+  await reverseOtherSale(repo, sale.id, 'Wrong item');
+  const s = await otherSummary(repo, DAY);
+  assert.equal(s.revenue, 0);
+  assert.equal(s.gross_profit, 0);
+  assert.equal(s.sale_count, 1);
+  assert.equal((await otherStock(repo)).get(pen.id), 10);
+  await assert.rejects(reverseOtherSale(repo, sale.id, 'again'), /Already reversed/);
+});
+
+test('other sales: low stock alert lists tracked products only', async () => {
+  const repo = await newDevice();
+  const { pen } = await stationery(repo);
+  assert.deepEqual(await lowStockOther(repo), []);
+  await sellOther(repo, { items: [{ product_id: pen.id, qty: 6 }], method: 'cash' });
+  const low = await lowStockOther(repo);
+  assert.equal(low.length, 1);
+  assert.equal(low[0].product.id, pen.id);
+  assert.equal(low[0].qty, 4);
+});
+
+test('other sales: purchases add stock and count as money paid, not cost of sales', async () => {
+  const repo = await newDevice();
+  const { pen } = await stationery(repo);
+  await addOtherStock(repo, { product_id: pen.id, qty: 20, type: 'purchase', unit_cost: 600, amount: 12000, method: 'upi', business_date: '2026-12-18' });
+  await assert.rejects(addOtherStock(repo, { product_id: pen.id, qty: 5, type: 'purchase', amount: 0, method: 'cash' }), (e) => e.code === 'invalid');
+  assert.equal((await otherStock(repo)).get(pen.id), 30);
+  const s = await otherSummary(repo, DAY);
+  assert.equal(s.purchases_paid, 12000);
+  assert.equal(s.cost, 0);
+  await addModuleExpense(repo, { business: 'other', business_date: '2026-12-18', category: 'Bags', amount: 200, method: 'cash' });
+  assert.equal((await otherSummary(repo, DAY)).net, -200);
+});
