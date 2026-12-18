@@ -48,7 +48,7 @@ export async function moduleExpensesView(root, ctx, business, label) {
   setHTML(root, html`
     <div class="page-head"><div><h1>${label} expenses</h1><div class="sub">Costs of the ${label.toLowerCase()} business only. They never appear in Thattukada expenses or cash closing.</div></div></div>
     <div class="grid two roomy">
-      <form class="card stack" data-f>
+      <form class="card stack" data-f style="min-width:0">
         <h3>Add expense</h3>
         <div class="form-grid two">
           <label class="field">Category<input name="category" list="expcats" required placeholder="e.g. ${EXP_CATS[business][0]}"></label>
@@ -60,7 +60,7 @@ export async function moduleExpensesView(root, ctx, business, label) {
         <datalist id="expcats">${EXP_CATS[business].map((c) => html`<option value="${c}">`)}</datalist>
         <button class="btn primary lg">Save expense</button>
       </form>
-      <div class="card">
+      <div class="card" style="min-width:0">
         <div class="card-head"><h3>${rangeLabel(range)}</h3><b style="font-size:20px">${money(data.total)}</b></div>
         ${periodPicker(st)}
         <h3 style="margin:14px 0 6px">By category</h3>
