@@ -93,3 +93,151 @@ test('runUpgrades resets the pull cursor once and keeps every record', async () 
   assert.deepEqual(await runUpgrades(repo), { repull: false });
   assert.equal(await repo.getMeta('sync_cursor'), 7);
 });
+
+// ------------------------------------------------------------------ Task 2: Lottery
+import { MemoryCloud } from '../src/sync/memory-cloud.js';
+import { SyncEngine } from '../src/sync/sync-engine.js';
+import { joinShop, registerDevice } from '../src/domain/setup.js';
+import {
+  receiveLot, lotStock, sellLottery, reverseLotterySale, adjustLotteryStock, recordCommission,
+  reverseCommission, savePrize, duplicateTickets, lotterySummary,
+} from '../src/domain/lottery.js';
+
+const LOT = { business_date: '2026-12-18', lottery_name: 'Karunya', draw_date: '2026-12-20', series: 'KA', qty: 10, unit_cost: 3200, unit_price: 4000, supplier: 'Test agent' };
+const numbersOk = (obj) => {
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'number') assert.ok(Number.isFinite(v), `${k} is ${v}`);
+    else if (v && typeof v === 'object' && !Array.isArray(v)) numbersOk(v);
+  }
+};
+
+test('selling lottery tickets reduces stock and totals gross sales', async () => {
+  const repo = await newDevice();
+  const lot = await receiveLot(repo, LOT);
+  const s1 = await sellLottery(repo, { lot_id: lot.id, qty: 3, method: 'cash' });
+  assert.equal(s1.business, 'lottery');
+  assert.match(s1.sale_no, /^LA261218-001$/);
+  await sellLottery(repo, { lot_id: lot.id, qty: 2, method: 'upi' });
+  assert.equal((await lotStock(repo)).get(lot.id).available, 5);
+  const s = await lotterySummary(repo, DAY);
+  assert.equal(s.gross_sales, 20000);
+  assert.equal(s.purchase_cost, 16000);
+  assert.equal(s.ticket_margin, 4000);
+  assert.deepEqual(s.by_method, { cash: 12000, upi: 8000, other: 0 });
+  assert.equal(s.sale_count, 2);
+});
+
+test('overselling is refused until an adjustment adds stock', async () => {
+  const repo = await newDevice();
+  const lot = await receiveLot(repo, LOT);
+  await assert.rejects(sellLottery(repo, { lot_id: lot.id, qty: 11, method: 'cash' }), (e) => e.code === 'oversell');
+  await adjustLotteryStock(repo, { lot_id: lot.id, qty: 1, type: 'correction', reason: 'Agent gave one extra' });
+  const sale = await sellLottery(repo, { lot_id: lot.id, qty: 11, method: 'cash' });
+  assert.equal(sale.total, 44000);
+  assert.equal((await lotStock(repo)).get(lot.id).available, 0);
+  await assert.rejects(adjustLotteryStock(repo, { lot_id: lot.id, qty: -1, type: 'damaged', reason: 'torn' }), (e) => e.code === 'oversell');
+});
+
+test('a duplicate ticket number is refused, and allowed again after reversal', async () => {
+  const repo = await newDevice();
+  const lot = await receiveLot(repo, LOT);
+  const first = await sellLottery(repo, { lot_id: lot.id, qty: 1, method: 'cash', ticket_refs: ['ka 123456'] });
+  assert.deepEqual(first.ticket_refs, ['KA 123456']);
+  await assert.rejects(sellLottery(repo, { lot_id: lot.id, qty: 1, method: 'cash', ticket_refs: ['KA 123456'] }), (e) => e.code === 'duplicate_ticket');
+  const rev = await reverseLotterySale(repo, first.id, 'Customer returned it');
+  assert.equal(rev.qty, -1);
+  assert.equal(rev.total, -4000);
+  await assert.rejects(reverseLotterySale(repo, first.id, 'again'), /Already reversed/);
+  await sellLottery(repo, { lot_id: lot.id, qty: 1, method: 'cash', ticket_refs: ['KA 123456'] });
+  assert.equal((await lotStock(repo)).get(lot.id).available, 9);
+  assert.deepEqual(await duplicateTickets(repo), []);
+});
+
+test('two offline devices selling the same lot add up, and duplicates are reported', async () => {
+  const cloud = new MemoryCloud();
+  const A = await newDevice({ code: 'A' });
+  const syncA = new SyncEngine(A, cloud);
+  const lot = await receiveLot(A, LOT);
+  assert.equal((await syncA.sync()).ok, true);
+  const B = await newDevice({ setup: false });
+  await joinShop(B, A.shopId, 'Father');
+  const syncB = new SyncEngine(B, cloud);
+  assert.equal((await syncB.sync()).ok, true);
+  await registerDevice(B, { deviceName: 'Father phone', deviceCode: 'B' });
+  cloud.offline = true;
+  await sellLottery(A, { lot_id: lot.id, qty: 4, method: 'cash', ticket_refs: ['X1'] });
+  const sb = await sellLottery(B, { lot_id: lot.id, qty: 4, method: 'upi', ticket_refs: ['X1'] });
+  assert.match(sb.sale_no, /^LB/);
+  cloud.offline = false;
+  for (const s of [syncA, syncB, syncA]) assert.equal((await s.sync()).ok, true);
+  for (const R of [A, B]) {
+    assert.equal((await lotStock(R)).get(lot.id).available, 2);
+    const d = await duplicateTickets(R);
+    assert.equal(d.length, 1);
+    assert.equal(d[0].ticket, 'X1');
+    assert.equal(d[0].sales.length, 2);
+  }
+  assert.equal(cloud.count('lottery_sales'), 2);
+});
+
+test('commission: percent, per-ticket and missing rate', async () => {
+  const repo = await newDevice();
+  const a = await receiveLot(repo, { ...LOT, commission_type: 'percent', commission_value: 500 });
+  const b = await receiveLot(repo, { ...LOT, series: 'KB', commission_type: 'per_ticket', commission_value: 100 });
+  const c = await receiveLot(repo, { ...LOT, series: 'KC' });
+  assert.equal(c.commission_type, 'none');
+  assert.equal(c.commission_value, null);
+  for (const l of [a, b, c]) await sellLottery(repo, { lot_id: l.id, qty: 2, method: 'cash' });
+  let s = await lotterySummary(repo, DAY);
+  assert.equal(s.commission_estimate, 400 + 200);
+  assert.deepEqual(s.rate_missing_lots.map((l) => l.id), [c.id]);
+  const rec = await recordCommission(repo, { business_date: '2026-12-18', amount: 250, method: 'cash' });
+  s = await lotterySummary(repo, DAY);
+  assert.equal(s.commission_received, 250);
+  assert.equal(s.commission_outstanding, 350);
+  numbersOk(s);
+  await reverseCommission(repo, rec.id, 'wrong amount');
+  assert.equal((await lotterySummary(repo, DAY)).commission_received, 0);
+  await assert.rejects(receiveLot(repo, { ...LOT, commission_type: 'percent', commission_value: 0 }), (e) => e.code === 'invalid');
+  await assert.rejects(receiveLot(repo, { ...LOT, unit_price: 0 }), (e) => e.code === 'invalid');
+});
+
+test('net lottery earnings never include gross ticket sales', async () => {
+  const repo = await newDevice();
+  const lot = await receiveLot(repo, LOT);
+  await sellLottery(repo, { lot_id: lot.id, qty: 5, method: 'cash' });
+  await recordCommission(repo, { business_date: '2026-12-18', amount: 300, method: 'upi', kind: 'prize_commission' });
+  await adjustLotteryStock(repo, { lot_id: lot.id, qty: -1, type: 'unsold_expired', reason: 'Draw over' });
+  await adjustLotteryStock(repo, { lot_id: lot.id, qty: -2, type: 'returned_to_agent', reason: 'Returned before draw' });
+  await addModuleExpense(repo, { business: 'lottery', business_date: '2026-12-18', category: 'Transport', amount: 500, method: 'cash' });
+  const s = await lotterySummary(repo, DAY);
+  assert.equal(s.gross_sales, 20000);
+  assert.equal(s.unsold_loss, 3200);
+  assert.equal(s.expenses, 500);
+  assert.equal(s.net_earnings, 4000 + 300 - 3200 - 500);
+  assert.equal(s.tickets.closing, 2);
+});
+
+test('lottery ticket opening and closing stock across days', async () => {
+  const repo = await newDevice();
+  at('2026-12-17', '09:00');
+  const lot = await receiveLot(repo, { ...LOT, business_date: '2026-12-17' });
+  await sellLottery(repo, { lot_id: lot.id, qty: 3, method: 'cash', business_date: '2026-12-17' });
+  at('2026-12-18', '09:00');
+  await sellLottery(repo, { lot_id: lot.id, qty: 2, method: 'cash' });
+  const t = (await lotterySummary(repo, DAY)).tickets;
+  assert.deepEqual(t, { opening: 7, received: 0, sold: 2, adjusted: 0, closing: 5 });
+});
+
+test('prizes are kept apart from sales and earnings', async () => {
+  const repo = await newDevice();
+  const lot = await receiveLot(repo, LOT);
+  await sellLottery(repo, { lot_id: lot.id, qty: 1, method: 'cash' });
+  const before = (await lotterySummary(repo, DAY)).net_earnings;
+  const p = await savePrize(repo, { business_date: '2026-12-18', ticket_ref: 'KA 111111', lottery_name: 'Karunya', amount: 5000, status: 'pending' });
+  await savePrize(repo, { business_date: '2026-12-18', ticket_ref: 'KA 222222', lottery_name: 'Karunya', amount: 1000, status: 'paid', paid_date: '2026-12-18' });
+  await assert.rejects(savePrize(repo, { ...p, status: 'paid', paid_date: null }), (e) => e.code === 'invalid');
+  const s = await lotterySummary(repo, DAY);
+  assert.deepEqual(s.prizes, { pending_count: 1, pending_amount: 5000, paid_amount: 1000 });
+  assert.equal(s.net_earnings, before);
+});
