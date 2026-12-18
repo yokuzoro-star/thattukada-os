@@ -317,3 +317,72 @@ test('other sales: purchases add stock and count as money paid, not cost of sale
   await addModuleExpense(repo, { business: 'other', business_date: '2026-12-18', category: 'Bags', amount: 200, method: 'cash' });
   assert.equal((await otherSummary(repo, DAY)).net, -200);
 });
+
+// ------------------------------------------------------------------ Task 4: combined overview
+import { standardShop, P } from './helpers.js';
+import { createBill } from '../src/domain/billing.js';
+import { addExpense } from '../src/domain/expenses.js';
+import { profitAndLoss, dashboard } from '../src/domain/reports.js';
+import { overview } from '../src/domain/overview.js';
+
+async function threeBusinesses(repo) {
+  await standardShop(repo);
+  await createBill(repo, { cart: [{ product_id: P('chai'), qty: 2 }], payments: [{ method: 'cash', amount: 2400 }] });
+  await addExpense(repo, { category: 'Gas', amount: 1000, method: 'cash', business_date: '2026-12-18' });
+}
+
+test('Thattukada figures are identical with and without the other businesses', async () => {
+  const repo = await newDevice();
+  await threeBusinesses(repo);
+  const strip = (x) => JSON.parse(JSON.stringify(x));
+  const pnl = strip(await profitAndLoss(repo, DAY));
+  const dash = strip(await dashboard(repo, DAY));
+  const lot = await receiveLot(repo, LOT);
+  await sellLottery(repo, { lot_id: lot.id, qty: 2, method: 'cash' });
+  const { pen } = await stationery(repo);
+  await sellOther(repo, { items: [{ product_id: pen.id, qty: 1 }], method: 'upi' });
+  await addModuleExpense(repo, { business: 'lottery', business_date: '2026-12-18', category: 'Transport', amount: 500, method: 'cash' });
+  assert.deepEqual(strip(await profitAndLoss(repo, DAY)), pnl);
+  assert.deepEqual(strip(await dashboard(repo, DAY)), dash);
+});
+
+test('overview combines results but never adds lottery gross sales', async () => {
+  const repo = await newDevice();
+  await threeBusinesses(repo);
+  const lot = await receiveLot(repo, LOT);
+  await sellLottery(repo, { lot_id: lot.id, qty: 2, method: 'cash' });
+  await recordCommission(repo, { business_date: '2026-12-18', amount: 100, method: 'cash' });
+  const { pen } = await stationery(repo);
+  await sellOther(repo, { items: [{ product_id: pen.id, qty: 1 }], method: 'upi' });
+  const o = await overview(repo, DAY);
+  const pnl = await profitAndLoss(repo, DAY);
+  assert.equal(o.thattukada.net_sales, pnl.sales.net);
+  assert.equal(o.thattukada.operating_profit, pnl.operating_profit);
+  assert.equal(o.lottery.gross_sales, 8000);
+  assert.equal(o.lottery.net_earnings, 1600 + 100);
+  assert.equal(o.other.revenue, 1000);
+  assert.equal(o.combined.result, o.thattukada.operating_profit + o.lottery.net_earnings + o.other.net);
+  // A zero-margin lottery sale adds gross ticket sales but no result.
+  const flat = await receiveLot(repo, { ...LOT, series: 'ZZ', unit_cost: 4000 });
+  await sellLottery(repo, { lot_id: flat.id, qty: 3, method: 'cash' });
+  const o2 = await overview(repo, DAY);
+  assert.equal(o2.lottery.gross_sales, 8000 + 12000);
+  assert.equal(o2.combined.result, o.combined.result);
+});
+
+test('overview reports cash and UPI per business and combined', async () => {
+  const repo = await newDevice();
+  await threeBusinesses(repo);
+  const lot = await receiveLot(repo, LOT);
+  await sellLottery(repo, { lot_id: lot.id, qty: 1, method: 'upi' });
+  await recordCommission(repo, { business_date: '2026-12-18', amount: 100, method: 'cash' });
+  const { pen } = await stationery(repo);
+  await sellOther(repo, { items: [{ product_id: pen.id, qty: 2 }], method: 'cash' });
+  const o = await overview(repo, DAY);
+  assert.equal(o.thattukada.cash, 2400);
+  assert.deepEqual([o.lottery.cash, o.lottery.upi], [100, 4000]);
+  assert.deepEqual([o.other.cash, o.other.upi], [2000, 0]);
+  assert.equal(o.combined.cash, 2400 + 100 + 2000);
+  assert.equal(o.combined.upi, o.thattukada.upi + 4000);
+  assert.deepEqual(o.combined.expenses, { thattukada: 1000, lottery: 0, other: 0, total: 1000 });
+});
