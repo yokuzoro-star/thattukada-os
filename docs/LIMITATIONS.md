@@ -44,6 +44,24 @@
 - **Full Malayalam interface.** Navigation, product names, payment methods and key
   labels have Malayalam; forms and reports are English.
 
+## Lottery and Other Sales (v2.1)
+
+- Lottery and Other Sales cash is **not** in the Thattukada Cash Closing (that screen is
+  unchanged). If all cash goes into one drawer, compare it with the combined cash figure on
+  the All businesses page.
+- Two devices selling offline can oversell a lot or sell the same ticket number twice.
+  This is not prevented; it is shown as a red warning after sync, for the owner to correct.
+- With one shared login, records show which *device* did something, not which person.
+- Commission is only estimated when you enter a rate on the lot; otherwise it shows
+  "rate not set" and only commission actually received counts.
+- Other Sales gross profit is an estimate when an item has no purchase price (a warning
+  says how many lines).
+- The Thattukada Expenses screen is wider than a 375 px phone screen (sideways scroll).
+  This was already so in v2.0.5 and was left alone because tea shop screens were not to be
+  changed.
+- Google login is not implemented (postponed). Sign-in is still the existing
+  email / password cloud login.
+
 ## Known limitations of the design
 
 - **Quick-total sales have no ingredient cost.** Their ingredient use appears only via

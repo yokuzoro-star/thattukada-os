@@ -60,6 +60,20 @@ Notes:
    in the app are relative, so it works from that sub-folder. The empty `.nojekyll` file
    tells Pages to serve the files as they are.
 
+### Updating to v2.1 (Lottery and Other Sales)
+
+Do these in order:
+
+1. **Download a backup on every device that has real sales** (Settings → Backup →
+   Download backup).
+2. If you use cloud sync: open Supabase → SQL Editor, paste the whole of
+   `supabase/migrations/002_multi_business.sql` and press **Run**. It only adds the new
+   record types to the list the cloud accepts; no data is read or changed. If you skip it,
+   lottery and other-sales records stay queued on the device ("N to sync") until it is run.
+3. Publish the new files (push to GitHub). `sw.js` is already at `v2.1.0`.
+4. On each device, close the app fully and open it again. On first start it downloads all
+   cloud records once more (records already on the device are skipped).
+
 ### Updating the app later
 
 1. Change the files.

@@ -85,10 +85,35 @@ purchase_items; `product_id` on recipes / bill_items; `recipe_id` on recipe_item
 | `stock_cache` | running qty / value per item (rebuildable from the ledger) |
 | `backups` | last 7 daily automatic snapshots |
 
+### Lottery and Other Sales stores (v2.1, DB version 2)
+
+| Store | Kind | Key fields |
+|---|---|---|
+| `lottery_lots` | append | `business_date` (received), `lottery_name`, `draw_date`, `series`, `ticket_from`/`ticket_to`/`ticket_list`, `qty`, `unit_cost`, `unit_price`, `supplier`, `commission_type` (`none`/`percent`/`per_ticket`), `commission_value` (basis points or paise, null when not set) |
+| `lottery_sales` | append | `sale_no` (`LA261218-001`), `lot_id`, `qty`, `unit_price`, `unit_cost`, `total`, `method`, `ticket_refs[]`, `reversal_of` |
+| `lottery_adjustments` | append | `lot_id`, `qty` (±), `type` (`returned_to_agent`/`unsold_expired`/`damaged`/`correction`), `loss`, `reason` |
+| `lottery_commissions` | append | `amount`, `method`, `kind`, optional `lot_id` / `draw_date`, `reversal_of` |
+| `lottery_prizes` | mutable | `ticket_ref`, `lottery_name`, `draw_date`, `amount`, `status` (`pending`/`paid`), `paid_date` |
+| `other_products` | mutable | `name`, `category`, `purchase_price`, `selling_price` (null until entered), `track_stock`, `low_stock_level`, `active` |
+| `other_sales` | append | `sale_no` (`OA261218-001`), `items[]` (product, qty, price, cost at sale time), `total`, `method`, `reversal_of` |
+| `other_stock_movements` | append | `product_id`, `qty` (±), `type` (`opening`/`purchase`/`adjustment`/`return`), `unit_cost`, `amount` + `method` for purchases |
+| `module_expenses` | append | `business` (`lottery`/`other`), `category`, `description`, `amount`, `method`, `reversal_of` |
+
+Every one has `business` and the common fields above. Payment methods are `cash`, `upi`,
+`other` (no udhar). Backups are format version 2 and include these stores; version-1
+backups still restore.
+
 ### Migrations
 
 `MIGRATIONS[]` in `schema.js` upgrades the IndexedDB version step by step. New stores
 and indexes are added in new steps; nothing is dropped without a data-preserving step.
+Version 2 (app v2.1) only creates the nine stores above and their indexes; a browser test
+upgraded a v2.0.5 database with a bill, a purchase and an expense and found every old
+record, index and stock value unchanged.
+
+**Cloud allow-list.** `supabase/migrations/002_multi_business.sql` adds the nine names to
+`public.table_kind()` (the list `sync_push` accepts). Nothing else in the cloud changes.
+A test keeps that list equal to the stores in `schema.js`.
 
 ## Cloud schema (Supabase)
 

@@ -146,3 +146,33 @@ real identity is a UUID.
 cache name and serves it cache-first. Cross-origin requests (Supabase) are never cached.
 Bump `VERSION` in `sw.js` on every deploy so phones fetch the new files. The manifest
 provides install icons (including maskable) and shortcuts.
+
+## Other businesses (v2.1): Lottery and Other Sales
+
+- **Separate records.** Nine new stores (see DATABASE.md). Every record carries
+  `business: 'lottery' | 'other'`. Thattukada tables, screens and calculations are not
+  changed; Lottery and Other Sales expenses live in their own `module_expenses` store.
+- **Same write path.** New records go through `Repo` / `UnitOfWork`, so they are queued,
+  synced, audited and backed up exactly like bills. The sync engine was not modified.
+- **Append-only money.** Sales, lots, adjustments, commissions, stock movements and
+  expenses are never edited; a mistake is corrected with a reversal record
+  (`reversal_of`, negated quantity / amount). Only `lottery_prizes` and `other_products`
+  are editable (revision conflicts as for other master data).
+- **Stock is derived**, never stored: lot stock = received + adjustments − sold;
+  item stock = movements − sold. Two devices selling offline simply add up after sync.
+  Overselling and duplicate ticket numbers are refused on one device and shown as red
+  warnings when they arise between devices.
+- **Lottery earnings** = ticket margin (selling price − purchase cost) + commission
+  actually received − cost of unsold / damaged tickets − lottery expenses. Gross ticket
+  sales, purchase cost and estimated commission are shown on their own lines and are never
+  income. Prize payouts are listed apart.
+- **Main Dashboard** (`src/domain/overview.js`) only reads the three modules' own
+  summaries. Combined result = Thattukada operating profit + Lottery net earnings +
+  Other Sales (gross profit − expenses).
+- **Navigation.** `WORKSPACES` in `app.js`: `#/home`, `#/lottery/<screen>`,
+  `#/other/<screen>`. Thattukada's sidebar and bottom bar HTML are byte-identical to v2.0.5
+  (checked in the browser); additions are a Home button in the top bar and an
+  "All businesses" item in More. Each business re-colours the shared palette via a class
+  on `<body>`.
+- **Upgrade.** `runUpgrades()` (`src/domain/upgrade.js`) resets the pull cursor once, so
+  records an older app version skipped are downloaded again. Nothing local is changed.

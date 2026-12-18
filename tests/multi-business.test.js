@@ -405,3 +405,17 @@ test('SQL table_kind lists exactly the synced stores with matching kinds', () =>
   assert.deepEqual(parsed.mutable, want('mutable'));
   assert.deepEqual(parsed.append, want('append'));
 });
+
+// ------------------------------------------------------------------ Task 9: offline shell
+import { readdirSync, existsSync } from 'node:fs';
+
+test('service worker caches every app file and only files that exist', () => {
+  const root = new URL('../', import.meta.url);
+  const sw = readFileSync(new URL('sw.js', root), 'utf8');
+  const shell = [...sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'\.\/([^']*)'/g)].map((m) => m[1]).filter(Boolean);
+  for (const f of shell) assert.ok(existsSync(new URL(f, root)), `SHELL lists missing file ${f}`);
+  const walk = (dir) => readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}${d.name}/`) : [`${dir}${d.name}`]));
+  const missing = walk('src/').filter((f) => f.endsWith('.js') && !shell.includes(f) && !['src/sync/memory-cloud.js', 'src/data/memory-adapter.js'].includes(f)); // test-only helpers
+  assert.deepEqual(missing, []);
+  assert.match(sw, /const VERSION = 'v2\.1\.0'/);
+});

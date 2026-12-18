@@ -1,7 +1,7 @@
 // Service worker: makes the app open with no internet (offline app shell).
 // Business data is in IndexedDB, not here. Cloud (Supabase) requests are never cached.
 // IMPORTANT: bump VERSION on every deployment so devices download the new files.
-const VERSION = 'v2.0.5';
+const VERSION = 'v2.1.0';
 const CACHE = `thattukada-os-${VERSION}`;
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
@@ -16,6 +16,10 @@ const SHELL = [
   './src/domain/customers.js', './src/domain/billing.js', './src/domain/purchases.js', './src/domain/expenses.js',
   './src/domain/cash.js', './src/domain/reports.js', './src/domain/backup.js',
   './src/sync/sync-engine.js', './src/sync/supabase-adapter.js',
+  // v2.1: Lottery, Other Sales and the All businesses page
+  './src/ui/biz-common.js', './src/ui/views/home.js', './src/ui/views/lottery.js', './src/ui/views/other.js',
+  './src/domain/module-expenses.js', './src/domain/upgrade.js', './src/domain/docno.js',
+  './src/domain/lottery.js', './src/domain/other-sales.js', './src/domain/overview.js',
 ];
 
 self.addEventListener('install', (e) => {

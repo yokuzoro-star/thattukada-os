@@ -29,9 +29,16 @@ Windows PC, with optional free cloud sync between them.
 | Reports | P&L (net sales − COGS = gross profit − expenses = operating profit, with estimate warnings), cash vs revenue, inventory valuation, sales by product, daily / monthly / yearly analytics with charts, CSV exports, Print / Save as PDF |
 | Backup & security | JSON backup / merge-restore, daily automatic snapshots on the device, V1 prototype import, owner PIN (salted PBKDF2), audit log, erase device (backup first) |
 | Sync | Optional Supabase sync: queue, retries, idempotent uploads, conflict screen for edited master data, manual "Sync now", last sync time |
+| Lottery (v2.1) | Ticket lots (lottery, draw date, series, ticket range, cost, selling price, optional commission rate), quick ticket sales with optional ticket numbers, stock per lot, returned / unsold / damaged adjustments, commission received vs estimated, prize payouts, day closing, reports. Ticket sales are shown as money taken, **never as income**; net earnings = ticket margin + commission received − unsold loss − lottery expenses |
+| Other Sales (v2.1) | Stationery and other items: products without built-in prices, tap-to-sell, optional stock count with low-stock alert, purchases, estimated gross profit, reports, own expenses |
+| All businesses (v2.1) | Home button in the top bar: one card per business with today's figure, and combined figures for any period (each links back to its source). Read-only; it never mixes records |
 
 The interface is English with Malayalam labels (Settings → Shop to turn them off). The
 phone layout uses a bottom navigation bar; the PC layout uses a sidebar.
+
+The tea shop screens are unchanged and the app still opens on Billing. Lottery (maroon) and
+Other Sales (blue) have their own screens, colours and navigation; their money is not part
+of the Thattukada cash closing, P&L or expenses.
 
 ## Quick start (on this PC)
 
@@ -67,7 +74,8 @@ index.html, manifest.webmanifest, sw.js   PWA shell, install manifest, offline c
 src/core/      ids, IST time, money (integer paise), units
 src/data/      schema, IndexedDB + in-memory adapters, repository / unit of work, stock cache
 src/domain/    business rules: billing, inventory, products/recipes, purchases, expenses,
-               customers, cash, reports, backup, setup, auth
+               customers, cash, reports, backup, setup, auth;
+               lottery, other-sales, module-expenses, overview (v2.1)
 src/sync/      sync engine, Supabase adapter (plain fetch), in-memory cloud for tests
 src/ui/        app shell, DOM helpers, SVG charts, one module per screen in views/
 supabase/      SQL migration for the cloud project

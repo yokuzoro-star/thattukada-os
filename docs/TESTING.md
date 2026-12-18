@@ -141,6 +141,42 @@ Found and fixed during this test:
 - Key field relabelled for Supabase's new "Publishable" keys; a secret / service_role key
   is refused.
 
+## v2.1 multi-business (18-12-2026)
+
+Automated: **64 / 64 passing** (`node --test tests/`): the 41 earlier tests unchanged, plus
+23 in `tests/multi-business.test.js` (schema v2 migration on a v1 database, module expenses
+kept out of Thattukada expenses, backup v2 round trip and v1 restore, one-time re-download,
+lottery stock / oversell refusal / duplicate ticket refusal and re-sale after reversal,
+two offline devices selling the same lot through a simulated cloud, commission for none /
+percent / per-ticket, earnings never including gross ticket sales, opening / closing ticket
+stock, prizes kept apart, other-sales price / stock / reversal / low stock / purchases,
+Thattukada P&L and dashboard identical with the other businesses present, combined
+overview, SQL allow-list equal to the app's stores, offline file list complete).
+
+Browser checks (Chromium in the app's preview pane, throwaway test origins, test data only):
+
+- Tea shop sidebar and bottom bar HTML on Billing and Dashboard identical before and after;
+  More shows the extra "All businesses" item; colours return to green when leaving Lottery.
+- Lottery at 1280 px: received a lot (ticket count filled from the number range), sold,
+  duplicate ticket refused, oversell → owner approval → stock correction → sale, undo,
+  commission recorded (estimate ₹18, received ₹15, outstanding ₹3), prizes added and marked
+  paid, expense, day closing: net ₹67 = margin ₹72 + commission ₹15 − expense ₹20.
+- Other Sales at 1280 px: products without price, tap-to-sell, "sell anyway" below zero,
+  undo, stock purchase, expense; reports net ₹47 = ₹70 − cost ₹18 − expense ₹5.
+- All businesses: every figure equal to its module screen (combined ₹162 = 48 + 67 + 47;
+  cash ₹481 = 36 + 375 + 70; tea shop ₹48 / cash ₹36 / UPI ₹12 equal its Dashboard).
+- Phone width 375 px: all 14 new screens fit (no sideways scrolling).
+- Upgrade: a shop made with the v2.0.5 tag (bill, purchase, expense) opened with v2.1 →
+  database version 2, every old record and stock value unchanged, new stores empty,
+  re-download flag set; all 10 tea shop screens open without errors; a new bill saved as
+  `A261218-002`.
+- Offline: the service worker cached 55 files (`thattukada-os-v2.1.0`); with the server
+  stopped the app opened, including Lottery, Other Sales and All businesses.
+
+Not tested for v2.1: the live Supabase project (002 has not been run yet), a real phone,
+and the two-device sync of lottery records against the real cloud (covered only by the
+simulated cloud test).
+
 ## Not tested
 
 - **Sync between the real phone and the PC.** The live Supabase test used two browser

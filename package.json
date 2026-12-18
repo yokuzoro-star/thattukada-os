@@ -1,6 +1,6 @@
 {
   "name": "thattukada-os",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "private": true,
   "description": "Offline-first billing & business management PWA for Rameshannan's Thattukada",
   "type": "module",
