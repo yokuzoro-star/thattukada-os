@@ -10,7 +10,7 @@ import { uuid } from '../core/ids.js';
 import { AppError } from './common.js';
 
 export const BACKUP_FORMAT = 'thattukada-os-backup';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2; // v2 adds the Lottery / Other Sales stores; v1 files still restore
 
 export async function exportBackup(repo) {
   const stores = {};

@@ -46,6 +46,21 @@ export const STORES = {
   cash_movements: { sync: 'append', indexes: ['business_date'] },
   audit_logs: { sync: 'append', indexes: ['created_at'] },
 
+  // ---- Lottery business (v2). Separate books: never mixed with Thattukada records. ----
+  lottery_lots: { sync: 'append', indexes: ['business_date'] },
+  lottery_sales: { sync: 'append', indexes: ['business_date', 'lot_id'] },
+  lottery_adjustments: { sync: 'append', indexes: ['business_date', 'lot_id'] },
+  lottery_commissions: { sync: 'append', indexes: ['business_date'] },
+  lottery_prizes: { sync: 'mutable', indexes: ['business_date'] },
+
+  // ---- Other Sales business (stationery / misc) (v2) ----
+  other_products: { sync: 'mutable', indexes: [] },
+  other_sales: { sync: 'append', indexes: ['business_date'] },
+  other_stock_movements: { sync: 'append', indexes: ['business_date', 'product_id'] },
+
+  // ---- running costs of the Lottery and Other Sales businesses (Thattukada keeps `expenses`) ----
+  module_expenses: { sync: 'append', indexes: ['business_date', 'business'] },
+
   // ---- device-local ----
   meta: { sync: 'local', key: 'key', indexes: [] },
   sync_queue: { sync: 'local', key: 'key', indexes: [] },
@@ -65,16 +80,21 @@ export const keyPathOf = (store) => STORES[store]?.key || 'id';
  * New stores/indexes are added in new migrations; existing ones are never dropped
  * without an explicit data-preserving step.
  */
+function createMissing(db, tx) {
+  for (const [name, def] of Object.entries(STORES)) {
+    const os = db.objectStoreNames.contains(name)
+      ? tx.objectStore(name)
+      : db.createObjectStore(name, { keyPath: def.key || 'id' });
+    for (const idx of def.indexes) if (!os.indexNames.contains(idx)) os.createIndex(idx, idx);
+  }
+}
+
 export const MIGRATIONS = [
   // v1: initial schema — create every store and index above.
-  (db, tx) => {
-    for (const [name, def] of Object.entries(STORES)) {
-      const os = db.objectStoreNames.contains(name)
-        ? tx.objectStore(name)
-        : db.createObjectStore(name, { keyPath: def.key || 'id' });
-      for (const idx of def.indexes) if (!os.indexNames.contains(idx)) os.createIndex(idx, idx);
-    }
-  },
+  (db, tx) => createMissing(db, tx),
+  // v2: Lottery, Other Sales and module expense stores. Only creates what is missing;
+  // existing stores and their records are left exactly as they are.
+  (db, tx) => createMissing(db, tx),
 ];
 
 export const DB_VERSION = MIGRATIONS.length;
