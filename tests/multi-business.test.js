@@ -386,3 +386,18 @@ test('overview reports cash and UPI per business and combined', async () => {
   assert.equal(o.combined.upi, o.thattukada.upi + 4000);
   assert.deepEqual(o.combined.expenses, { thattukada: 1000, lottery: 0, other: 0, total: 1000 });
 });
+
+// ------------------------------------------------------------------ Task 5: cloud allow-list
+import { readFileSync } from 'node:fs';
+
+test('SQL table_kind lists exactly the synced stores with matching kinds', () => {
+  const sql = ['001_init.sql', '002_multi_business.sql'].map((f) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8')).join('\n');
+  const defs = [...sql.matchAll(/function public\.table_kind\(p_table text\)[\s\S]*?\$\$;/g)];
+  assert.ok(defs.length >= 2, 'table_kind redefined in 002');
+  const last = defs[defs.length - 1][0];
+  const lists = [...last.matchAll(/in \(([\s\S]*?)\) then '(mutable|append)'/g)];
+  const parsed = Object.fromEntries(lists.map((m) => [m[2], m[1].match(/'([a-z_]+)'/g).map((x) => x.slice(1, -1)).sort()]));
+  const want = (kind) => Object.keys(STORES).filter((s) => STORES[s].sync === kind).sort();
+  assert.deepEqual(parsed.mutable, want('mutable'));
+  assert.deepEqual(parsed.append, want('append'));
+});
