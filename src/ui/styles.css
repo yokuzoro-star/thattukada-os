@@ -321,3 +321,27 @@ table.t tr.clickable:hover td { background: var(--green-50); }
 
 /* First-run setup: hide navigation (nothing to navigate to yet). */
 .setup-mode .sidebar, .setup-mode .bottom-nav, .setup-mode .sync-pill { display: none !important; }
+
+/* ---------- other businesses (Lottery, Other Sales, All businesses) ---------- */
+.top-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.home-btn { display: grid; place-items: center; width: 38px; height: 34px; border-radius: 99px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); text-decoration: none; font-size: 17px; }
+.home-btn.active { background: rgba(255,255,255,.25); }
+@media (min-width: 960px) {
+  .home-btn { border-color: var(--line); background: var(--green-50); }
+  .home-btn.active { background: var(--green-100); }
+}
+.setup-mode .home-btn { display: none !important; }
+.side-divider { height: 1px; background: rgba(255,255,255,.12); margin: 10px 8px; }
+/* Each business re-colours the shared green palette, so every screen element follows. */
+body.ws-lottery { --green-900: #3f0c14; --green-800: #5e1621; --green-700: #7a1f2b; --green-600: #922838; --green-500: #a83446; --green-100: #f5e1e4; --green-50: #fbf1f2; }
+body.ws-other { --green-900: #0c2340; --green-800: #143560; --green-700: #1d4e89; --green-600: #255d9f; --green-500: #2f6fb8; --green-100: #e1ebf6; --green-50: #f1f6fb; }
+.biz-cards { display: grid; gap: 10px; margin-bottom: 12px; }
+@media (min-width: 720px) { .biz-cards { grid-template-columns: repeat(3, 1fr); } }
+.biz-card { border-radius: var(--radius); padding: 14px; color: #fff; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; }
+.biz-card.tk { background: #173d2b; } .biz-card.lt { background: #7a1f2b; } .biz-card.ot { background: #1d4e89; }
+.biz-card .label { font-size: 13px; opacity: .85; font-weight: 650; }
+.biz-card .value { font-size: 24px; font-weight: 780; font-variant-numeric: tabular-nums; }
+.biz-card .hint { font-size: 12px; opacity: .8; }
+.biz-card .row-btns { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.biz-card .btn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); color: #fff; }
+.tag-note { display: inline-block; font-size: 11px; font-weight: 700; color: var(--amber); background: var(--amber-bg); border-radius: 6px; padding: 1px 6px; margin-left: 6px; }

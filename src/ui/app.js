@@ -7,6 +7,7 @@ import { SupabaseCloud } from '../sync/supabase-adapter.js';
 import { isSetUp } from '../domain/setup.js';
 import { getSettings } from '../domain/common.js';
 import { autoBackup } from '../domain/backup.js';
+import { runUpgrades } from '../domain/upgrade.js';
 import { todayIST, fmtDateTime, istDate } from '../core/time.js';
 import { html, $, setHTML, toast, showError, openModal } from './dom.js';
 
@@ -23,6 +24,44 @@ export const NAV = [
   { id: 'settings', label: 'Settings', ml: 'ക്രമീകരണം', ico: '⚙️' },
 ];
 const BOTTOM = ['dashboard', 'billing', 'inventory', 'customers'];
+
+// The other businesses. Each has its own screens under #/<id>/<sub>, its own colour and its
+// own navigation; the Thattukada navigation above is not changed by them.
+export const WORKSPACES = {
+  home: { label: 'All businesses', accent: '', letter: '★' },
+  lottery: {
+    label: 'Lottery', accent: 'ws-lottery', letter: 'L', ico: '🎟️',
+    nav: [
+      { id: '', label: 'Today', ico: '📊' },
+      { id: 'sell', label: 'Sell tickets', short: 'Sell', ico: '🎟️' },
+      { id: 'stock', label: 'Ticket stock', short: 'Stock', ico: '📦' },
+      { id: 'commission', label: 'Commission', ico: '💵' },
+      { id: 'prizes', label: 'Prizes', ico: '🏆' },
+      { id: 'closing', label: 'Day closing', ico: '💰' },
+      { id: 'reports', label: 'Reports', ico: '📈' },
+      { id: 'expenses', label: 'Expenses', ico: '💸' },
+    ],
+    bottom: ['', 'sell', 'stock', 'prizes'],
+  },
+  other: {
+    label: 'Other Sales', accent: 'ws-other', letter: 'O', ico: '✏️',
+    nav: [
+      { id: '', label: 'Today', ico: '📊' },
+      { id: 'sell', label: 'Sell items', short: 'Sell', ico: '🧾' },
+      { id: 'products', label: 'Products', ico: '✏️' },
+      { id: 'stock', label: 'Stock', ico: '📦' },
+      { id: 'reports', label: 'Reports', ico: '📈' },
+      { id: 'expenses', label: 'Expenses', ico: '💸' },
+    ],
+    bottom: ['', 'sell', 'products', 'stock'],
+  },
+};
+const HOME_NAV = [
+  { href: '#/home', id: 'home', label: 'All businesses', short: 'Home', ico: '🏠' },
+  { href: '#/billing', id: 'thattukada', label: 'Thattukada (tea shop)', short: 'Tea shop', ico: '🍵' },
+  { href: '#/lottery', id: 'lottery', label: 'Lottery', ico: '🎟️' },
+  { href: '#/other', id: 'other', label: 'Other Sales', short: 'Other', ico: '✏️' },
+];
 
 const ctx = {
   repo: null, cloud: null, sync: null, settings: null, route: null, cleanup: null,
@@ -70,7 +109,8 @@ export async function startApp() {
     if (!evt.remote) { scheduleAutoSync(); return; }
     clearTimeout(pending);
     pending = setTimeout(() => {
-      if (ctx.route !== 'billing' && !document.querySelector('.modal-backdrop')) renderRoute(true);
+      const entering = ctx.route === 'billing' || (WORKSPACES[ctx.route] && ctx.params?.[0] === 'sell');
+      if (!entering && !document.querySelector('.modal-backdrop')) renderRoute(true);
     }, 600);
   });
   window.addEventListener('online', () => { updatePill(); runSync(); });
@@ -78,6 +118,8 @@ export async function startApp() {
   setInterval(() => { if (navigator.onLine) runSync(); }, 120000);
   setInterval(updatePill, 30000);
   updatePill();
+  // v2.1: one-time full re-download so records an older app version skipped are fetched.
+  try { await runUpgrades(ctx.repo); } catch (e) { console.warn('Upgrade step failed', e); }
   runSync();
   dailyChores();
 }
@@ -187,6 +229,13 @@ async function showSyncDetails() {
 
 // ---------------- chrome & routing ----------------
 function renderChrome() {
+  const wsId = WORKSPACES[ctx.route] ? ctx.route : null;
+  for (const w of Object.values(WORKSPACES)) if (w.accent) document.body.classList.toggle(w.accent, WORKSPACES[wsId]?.accent === w.accent);
+  const mark = $('.topbar .brand-mark');
+  if (mark) mark.textContent = wsId ? WORKSPACES[wsId].letter : 'T';
+  const homeBtn = $('#homeBtn');
+  if (homeBtn) homeBtn.classList.toggle('active', wsId === 'home');
+  if (wsId) return renderWorkspaceChrome(wsId);
   const ml = ctx.settings?.show_malayalam !== false;
   const current = ctx.route;
   $('#shopName').textContent = ctx.settings?.shop_name || "Rameshannan's Thattukada";
@@ -204,19 +253,57 @@ function showMore() {
   const ml = ctx.settings?.show_malayalam !== false;
   openModal({
     title: 'All sections',
-    body: html`<div class="list">${NAV.map((n) => html`<a class="list-item clickable" href="#/${n.id}" data-close style="text-decoration:none;color:inherit"><span style="font-size:22px">${n.ico}</span><div class="grow"><div class="title">${n.label}</div>${ml ? html`<div class="meta">${n.ml}</div>` : ''}</div><span class="muted">›</span></a>`)}</div>`,
+    body: html`<div class="list">${NAV.map((n) => html`<a class="list-item clickable" href="#/${n.id}" data-close style="text-decoration:none;color:inherit"><span style="font-size:22px">${n.ico}</span><div class="grow"><div class="title">${n.label}</div>${ml ? html`<div class="meta">${n.ml}</div>` : ''}</div><span class="muted">›</span></a>`)}
+      <a class="list-item clickable" href="#/home" data-close style="text-decoration:none;color:inherit"><span style="font-size:22px">🏠</span><div class="grow"><div class="title">All businesses</div><div class="meta">Lottery · Other Sales · combined figures</div></div><span class="muted">›</span></a></div>`,
+  });
+}
+
+/** Sidebar and bottom bar for the Main Dashboard, Lottery and Other Sales. */
+function renderWorkspaceChrome(wsId) {
+  const ws = WORKSPACES[wsId];
+  const sub = ctx.params?.[0] || '';
+  $('#shopName').textContent = wsId === 'home' ? (ctx.settings?.shop_name || "Rameshannan's Thattukada") : ws.label;
+  const link = (href, ico, label, active) => html`<a href="${href}" class="${active ? 'active' : ''}"><span class="ico">${ico}</span>${label}</a>`;
+  if (wsId === 'home') {
+    setHTML($('#sidebar'), html`
+      <div class="side-brand"><div class="brand-mark">★</div><div><b>${ctx.settings?.shop_name || 'Thattukada OS'}</b><small>All businesses</small></div></div>
+      ${HOME_NAV.map((n) => link(n.href, n.ico, n.label, n.id === 'home'))}
+      ${link('#/settings', '⚙️', 'Settings', false)}
+      <div class="side-foot">Each business keeps its own records. This page only adds them up.</div>`);
+    setHTML($('#bottomNav'), html`${HOME_NAV.map((n) => link(n.href, n.ico, n.short || n.label, n.id === 'home'))}${link('#/settings', '⚙️', 'Settings', false)}`);
+    return;
+  }
+  setHTML($('#sidebar'), html`
+    <div class="side-brand"><div class="brand-mark">${ws.letter}</div><div><b>${ws.label}</b><small>${ctx.settings?.shop_name || 'Thattukada OS'}</small></div></div>
+    ${ws.nav.map((n) => link(`#/${wsId}${n.id ? '/' + n.id : ''}`, n.ico, n.label, sub === n.id))}
+    <div class="side-divider"></div>
+    ${link('#/home', '🏠', 'All businesses', false)}
+    ${link('#/billing', '🍵', 'Thattukada (tea shop)', false)}
+    <div class="side-foot">${ws.label} records are kept apart from the tea shop's bills and cash.</div>`);
+  setHTML($('#bottomNav'), html`
+    ${ws.bottom.map((id) => { const n = ws.nav.find((x) => x.id === id); return link(`#/${wsId}${id ? '/' + id : ''}`, n.ico, n.short || n.label, sub === id); })}
+    <button type="button" data-more class="${!ws.bottom.includes(sub) ? 'active' : ''}"><span class="ico">☰</span>More</button>`);
+  $('#bottomNav [data-more]').onclick = () => openModal({
+    title: ws.label,
+    body: html`<div class="list">
+      ${ws.nav.map((n) => html`<a class="list-item clickable" href="#/${wsId}${n.id ? '/' + n.id : ''}" data-close style="text-decoration:none;color:inherit"><span style="font-size:22px">${n.ico}</span><div class="grow"><div class="title">${n.label}</div></div><span class="muted">›</span></a>`)}
+      <a class="list-item clickable" href="#/home" data-close style="text-decoration:none;color:inherit"><span style="font-size:22px">🏠</span><div class="grow"><div class="title">All businesses</div></div><span class="muted">›</span></a>
+      <a class="list-item clickable" href="#/billing" data-close style="text-decoration:none;color:inherit"><span style="font-size:22px">🍵</span><div class="grow"><div class="title">Thattukada (tea shop)</div></div><span class="muted">›</span></a>
+      <a class="list-item clickable" href="#/settings" data-close style="text-decoration:none;color:inherit"><span style="font-size:22px">⚙️</span><div class="grow"><div class="title">Settings &amp; backup</div><div class="meta">Shared by all businesses</div></div><span class="muted">›</span></a></div>`,
   });
 }
 
 let renderSeq = 0;
 async function renderRoute(keepScroll = false) {
   const [route, ...rest] = (location.hash.replace(/^#\/?/, '') || 'billing').split('/');
-  const nav = NAV.find((n) => n.id === route);
-  if (!nav) { location.hash = '#/billing'; return; }
+  const ws = WORKSPACES[route];
+  const nav = ws ? workspaceNav(route, rest[0] || '') : NAV.find((n) => n.id === route);
+  if (!nav) { location.hash = ws ? `#/${route}` : '#/billing'; return; }
   const seq = ++renderSeq;
-  const changed = ctx.route !== route;
+  const changed = ctx.route !== route || (ws && (ctx.params?.[0] || '') !== (rest[0] || ''));
   ctx.route = route;
   ctx.params = rest;
+  ctx.workspace = ws ? route : 'thattukada';
   $('#pageTitle').textContent = nav.label;
   document.title = `${nav.label} · Thattukada OS`;
   renderChrome();
@@ -230,6 +317,12 @@ async function renderRoute(keepScroll = false) {
   if (seq !== renderSeq) return;
   ctx.cleanup = typeof cleanup === 'function' ? cleanup : null;
   if (changed || !keepScroll) window.scrollTo(0, 0); else window.scrollTo(0, y);
+}
+
+function workspaceNav(wsId, sub) {
+  if (wsId === 'home') return { label: 'All businesses' };
+  const n = WORKSPACES[wsId].nav.find((x) => x.id === sub);
+  return n ? { label: `${WORKSPACES[wsId].label} · ${n.label}` } : null;
 }
 
 function registerSW() {
