@@ -12,7 +12,7 @@
 // Stock is never stored as a number: per lot it is received + adjustments − sales, all
 // append-only, so two devices selling the same lot simply add up after sync.
 
-import { todayIST } from '../core/time.js';
+import { todayIST, fmtDate } from '../core/time.js';
 import { sum, fmtMoney } from '../core/money.js';
 import { AppError, requireText, requireDate, requireMethod, requirePositiveInt, indexBy } from './common.js';
 import { nextDocNo } from './docno.js';
@@ -67,10 +67,10 @@ export async function receiveLot(repo, input) {
     ...commissionFields(input.commission_type, input.commission_value),
     note: String(input.note || '').trim(),
   };
-  return repo.insert('lottery_lots', rec, { action: 'lottery_lot_received', summary: `${rec.qty} × ${rec.lottery_name} ${rec.series} (draw ${rec.draw_date || '?'}) at ${fmtMoney(rec.unit_cost)} cost / ${fmtMoney(rec.unit_price)} price` });
+  return repo.insert('lottery_lots', rec, { action: 'lottery_lot_received', summary: `${rec.qty} × ${rec.lottery_name} ${rec.series} (draw ${rec.draw_date ? fmtDate(rec.draw_date) : '?'}) at ${fmtMoney(rec.unit_cost)} cost / ${fmtMoney(rec.unit_price)} price` });
 }
 
-const lotLabel = (l) => `${l.lottery_name}${l.series ? ' ' + l.series : ''}${l.draw_date ? ' · draw ' + l.draw_date : ''}`;
+const lotLabel = (l) => `${l.lottery_name}${l.series ? ' ' + l.series : ''}${l.draw_date ? ' · draw ' + fmtDate(l.draw_date) : ''}`;
 
 /** Map lot_id -> { lot, received, sold, adjusted, available }. */
 export async function lotStock(repo) {
@@ -206,16 +206,19 @@ export async function lotterySummary(repo, range) {
   const missing = [];
   const perLot = new Map();
   for (const s of sales) {
-    const p = perLot.get(s.lot_id) || { qty: 0, gross: 0 };
-    p.qty += s.qty; p.gross += s.total;
+    const p = perLot.get(s.lot_id) || { qty: 0, gross: 0, cost: 0 };
+    p.qty += s.qty; p.gross += s.total; p.cost += s.qty * s.unit_cost;
     perLot.set(s.lot_id, p);
   }
+  const byLot = [];
   for (const [lotId, p] of perLot) {
     const lot = lotById.get(lotId);
     if (!lot || p.qty === 0) continue;
-    if (lot.commission_type === 'percent' && lot.commission_value) { estimate += Math.round((p.gross * lot.commission_value) / 10000); hasRate = true; }
-    else if (lot.commission_type === 'per_ticket' && lot.commission_value) { estimate += p.qty * lot.commission_value; hasRate = true; }
-    else missing.push(lot);
+    let est = null;
+    if (lot.commission_type === 'percent' && lot.commission_value) est = Math.round((p.gross * lot.commission_value) / 10000);
+    else if (lot.commission_type === 'per_ticket' && lot.commission_value) est = p.qty * lot.commission_value;
+    if (est === null) missing.push(lot); else { estimate += est; hasRate = true; }
+    byLot.push({ lot, qty: p.qty, gross: p.gross, margin: p.gross - p.cost, estimate: est });
   }
   const received = sum(commissions, (c) => c.amount);
   const unsoldLoss = sum(adj, (a) => a.loss || 0);
@@ -236,6 +239,7 @@ export async function lotterySummary(repo, range) {
     commission_received: received,
     commission_outstanding: hasRate ? estimate - received : 0,
     rate_missing_lots: missing,
+    by_lot: byLot,
     unsold_loss: unsoldLoss,
     expenses: exp.total,
     net_earnings: margin + received - unsoldLoss - exp.total,

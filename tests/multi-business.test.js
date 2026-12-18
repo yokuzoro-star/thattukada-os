@@ -191,6 +191,10 @@ test('commission: percent, per-ticket and missing rate', async () => {
   let s = await lotterySummary(repo, DAY);
   assert.equal(s.commission_estimate, 400 + 200);
   assert.deepEqual(s.rate_missing_lots.map((l) => l.id), [c.id]);
+  const byLot = new Map(s.by_lot.map((r) => [r.lot.id, r]));
+  assert.deepEqual([byLot.get(a.id).qty, byLot.get(a.id).gross, byLot.get(a.id).estimate], [2, 8000, 400]);
+  assert.equal(byLot.get(b.id).estimate, 200);
+  assert.equal(byLot.get(c.id).estimate, null);
   const rec = await recordCommission(repo, { business_date: '2026-12-18', amount: 250, method: 'cash' });
   s = await lotterySummary(repo, DAY);
   assert.equal(s.commission_received, 250);
