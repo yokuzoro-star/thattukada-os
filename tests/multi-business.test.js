@@ -419,3 +419,26 @@ test('service worker caches every app file and only files that exist', () => {
   assert.deepEqual(missing, []);
   assert.match(sw, /const VERSION = 'v2\.1\.0'/);
 });
+
+test('after an old version skipped lottery records, the one-time reset downloads them', async () => {
+  const cloud = new MemoryCloud();
+  const A = await newDevice({ code: 'A' });
+  const syncA = new SyncEngine(A, cloud);
+  assert.equal((await syncA.sync()).ok, true);
+  const B = await newDevice({ setup: false });
+  await joinShop(B, A.shopId, 'PC');
+  const syncB = new SyncEngine(B, cloud);
+  assert.equal((await syncB.sync()).ok, true);
+  await registerDevice(B, { deviceName: 'PC', deviceCode: 'B' });
+  await B.setMeta('upgrade_v2_repull', null);
+  const lot = await receiveLot(A, LOT);
+  await sellLottery(A, { lot_id: lot.id, qty: 2, method: 'cash' });
+  assert.equal((await syncA.sync()).ok, true);
+  await B.setMeta('sync_cursor', 1e9); // an old app read past these rows without saving them
+  assert.equal((await syncB.sync()).ok, true);
+  assert.equal(await B.count('lottery_sales'), 0);
+  assert.deepEqual(await runUpgrades(B), { repull: true });
+  assert.equal((await syncB.sync()).ok, true);
+  assert.equal(await B.count('lottery_sales'), 1);
+  assert.equal((await lotStock(B)).get(lot.id).available, 8);
+});
