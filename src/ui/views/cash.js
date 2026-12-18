@@ -101,7 +101,7 @@ export async function render(root, ctx) {
     const p = await profitAndLoss(ctx.repo, { from: date, to: date });
     const r = (l, v) => `<tr><td>${l}</td><td class="num">${money(v)}</td></tr>`;
     printHtml(`<h1>${esc(ctx.settings.shop_name)}</h1><div>Daily closing report — ${fmtDate(date)}</div>
-      <h2>Sales</h2><table>${r('Gross sales', p.sales.gross)}${r('  of which quick total', p.sales.quick_sales)}${r('Discounts', -p.sales.discounts)}${r('Refunds / cancellations', -p.sales.refunds)}${r('Net sales', p.sales.net)}
+      <h2>Sales</h2><table>${r('Gross sales', p.sales.gross)}${r('  of which quick total', p.sales.quick_sales)}${r('Discounts', -p.sales.discounts)}${r('Refunds', -p.sales.refunds)}${r('Net sales', p.sales.net)}
       <tr><td>Bills</td><td class="num">${p.sales.bill_count}</td></tr></table>
       <h2>Payments</h2><table>${r('Cash', p.sales.by_method.cash)}${r('UPI', p.sales.by_method.upi)}${r('Credit (udhar)', p.sales.by_method.credit)}${r('Other', p.sales.by_method.other)}${r('Udhar repaid (cash)', p.sales.repayments.cash)}${r('Udhar repaid (UPI)', p.sales.repayments.upi)}</table>
       <h2>Cash drawer</h2><table>${rows.map(([l, v]) => r(l, v)).join('')}${r('Expected cash', c.expected)}${s.closed ? r('Counted cash', s.session.actual_cash) + r('Difference', s.session.difference) : '<tr><td>Not closed yet</td><td></td></tr>'}</table>

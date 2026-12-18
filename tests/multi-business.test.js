@@ -417,7 +417,8 @@ test('service worker caches every app file and only files that exist', () => {
   const walk = (dir) => readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}${d.name}/`) : [`${dir}${d.name}`]));
   const missing = walk('src/').filter((f) => f.endsWith('.js') && !shell.includes(f) && !['src/sync/memory-cloud.js', 'src/data/memory-adapter.js'].includes(f)); // test-only helpers
   assert.deepEqual(missing, []);
-  assert.match(sw, /const VERSION = 'v2\.1\.0'/);
+  const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  assert.ok(sw.includes(`const VERSION = 'v${pkg.version}'`), 'sw.js VERSION must match package.json');
 });
 
 test('after an old version skipped lottery records, the one-time reset downloads them', async () => {

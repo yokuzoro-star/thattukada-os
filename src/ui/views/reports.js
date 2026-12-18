@@ -31,7 +31,7 @@ function pnlRows(p) {
   row('Gross sales (itemised bills)', p.sales.item_sales, 'sub');
   row('Gross sales (quick total)', p.sales.quick_sales, 'sub');
   row('Less: discounts', -p.sales.discounts, 'sub');
-  row('Less: refunds & cancellations', -p.sales.refunds, 'sub');
+  row('Less: refunds', -p.sales.refunds, 'sub');
   row('Net sales', p.sales.net, 'total');
   row('Cost of goods sold', null, 'head');
   row('Ingredients / stock used in sales', -p.cost.sale_consumption, 'sub');

@@ -23,7 +23,7 @@ export async function render(root, ctx) {
     <div style="height:12px"></div>
     <div class="kpis">
       ${kpi('Gross sales', money(s.gross), { cls: 'primary', hint: s.quick_sales ? `incl. ${money(s.quick_sales)} quick total` : 'before discounts/refunds' })}
-      ${kpi('Bills', String(s.bill_count), { hint: s.cancelled_count ? `${s.cancelled_count} cancelled` : `avg ${money(s.avg_order)}` })}
+      ${kpi('Bills', String(s.bill_count), { hint: s.cancelled_count ? `${s.cancelled_count} cancelled (${money(s.cancelled_value)}) not counted` : `avg ${money(s.avg_order)}` })}
       ${kpi('Cash sales', money(s.by_method.cash), { hint: s.refunds_by_method.cash ? `${money(s.refunds_by_method.cash)} refunded/reversed` : '' })}
       ${kpi('UPI sales', money(s.by_method.upi), { hint: s.refunds_by_method.upi ? `${money(s.refunds_by_method.upi)} refunded/reversed` : '' })}
       ${kpi('Credit (udhar) sales', money(s.by_method.credit), { hint: s.refunds_by_method.credit ? `${money(s.refunds_by_method.credit)} refunded/reversed` : '' })}
@@ -31,7 +31,7 @@ export async function render(root, ctx) {
       ${kpi('Est. gross profit', html`<span class="${d.pnl.gross_profit < 0 ? 'neg' : ''}">${money(d.pnl.gross_profit)}</span>`, { hint: 'net sales − ingredient cost' })}
       ${kpi('Est. operating profit', html`<span class="${d.pnl.operating_profit < 0 ? 'neg' : ''}">${money(d.pnl.operating_profit)}</span>`, { hint: 'after expenses' })}
     </div>
-    ${s.refunds || s.discounts ? html`<div class="notice">Discounts ${money(s.discounts)} · Refunds/cancellations ${money(s.refunds)} · Net sales <b>${money(s.net)}</b></div>` : ''}
+    ${s.refunds || s.discounts ? html`<div class="notice">Discounts ${money(s.discounts)} · Refunds ${money(s.refunds)} · Net sales <b>${money(s.net)}</b></div>` : ''}
     ${warningsBox(d.pnl.warnings)}
     ${multiDay ? html`<div class="card"><h3>Daily net sales</h3>${barChart(d.daily.map((x) => ({ label: fmtDate(x.key).slice(0, 5), value: x.net })))}</div>` : ''}
     <div class="grid two">

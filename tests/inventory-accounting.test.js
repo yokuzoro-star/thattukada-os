@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { newDevice, standardShop, at, P, I, cash } from './helpers.js';
-import { createBill, createQuickSale, refundBill } from '../src/domain/billing.js';
+import { createBill, createQuickSale, refundBill, cancelBill } from '../src/domain/billing.js';
 import { createPurchase, paySupplier, purchaseDetail, supplierSummary } from '../src/domain/purchases.js';
 import { recordMovement, recordStockCount, saveIngredient, lowStock } from '../src/domain/inventory.js';
 import { addExpense, reverseExpense } from '../src/domain/expenses.js';
@@ -162,6 +162,37 @@ test('refunds reduce net sales on the day they happen', async () => {
   const day2 = await profitAndLoss(repo, { from: '2026-12-13', to: '2026-12-13' });
   assert.equal(day1.sales.net, 6000);
   assert.equal(day2.sales.net, -1500);
+});
+
+test('a cancelled bill drops out of sales on its own day and on the day it is cancelled', async () => {
+  const keep = await createBill(repo, { cart: [{ product_id: P('dosa'), qty: 1 }], payments: cash(3000) });
+  const old = await createBill(repo, { cart: [{ product_id: P('chai'), qty: 2 }], payments: cash(2400) });
+  at('2026-12-13', '09:00');
+  const today = await createBill(repo, { cart: [{ product_id: P('chai'), qty: 1 }], payments: [{ method: 'upi', amount: 1200 }] });
+  await cancelBill(repo, old.id, { reason: 'test bill', authorized: true });
+  await cancelBill(repo, today.id, { reason: 'test bill', authorized: true });
+  await refundBill(repo, keep.id, { amount: 500, method: 'cash', reason: 'Late', authorized: true });
+  const day1 = await profitAndLoss(repo, { from: '2026-12-12', to: '2026-12-12' });
+  const day2 = await profitAndLoss(repo, { from: '2026-12-13', to: '2026-12-13' });
+  assert.equal(day1.sales.gross, 3000);
+  assert.equal(day1.sales.net, 3000);
+  assert.equal(day1.sales.bill_count, 1);
+  assert.equal(day1.sales.cancelled_count, 1);
+  assert.equal(day1.sales.by_method.cash, 3000);
+  assert.equal(day2.sales.gross, 0);
+  assert.equal(day2.sales.refunds, 500, 'only the partial refund on a live bill counts');
+  assert.equal(day2.sales.net, -500);
+  assert.equal(day2.sales.bill_count, 0);
+  assert.equal(day2.sales.cancelled_count, 1);
+  assert.equal(day2.sales.cancelled_value, 1200);
+  assert.equal(day2.sales.by_method.upi, 0);
+  assert.equal(day2.sales.refunds_by_method.cash, 500);
+  const d = await loadPeriod(repo, { from: '2026-12-12', to: '2026-12-13' });
+  const days = dailySeries(d);
+  assert.deepEqual(days.map((x) => x.net), [3000, -500]);
+  assert.equal(salesSummary(d).net, 2500);
+  // Records are kept: the cancelled bills are still stored and listed.
+  assert.equal((await repo.all('bills')).length, 3);
 });
 
 test('cash closing: expected vs counted cash, UPI and credit kept separate', async () => {

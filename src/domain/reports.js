@@ -2,7 +2,7 @@
 //
 // Management P&L (accrual, perpetual inventory):
 //   Gross sales (bills, itemised + quick total)
-//   − Discounts − Refunds/cancellations                     = Net sales
+//   − Discounts − Refunds (cancelled bills are left out entirely) = Net sales
 //   − Cost of goods sold:
 //       ingredient/stock consumption of sales (recipe snapshots, net of cancelled-bill returns)
 //       + wastage + stock-count differences + manual use      = Gross profit
@@ -27,17 +27,23 @@ export async function loadPeriod(repo, range) {
   return d;
 }
 
+// A cancelled bill is void: it drops out of sales on its own day, and its cancellation
+// (and any earlier part-refund on it) is not counted again on the day it was cancelled.
+// The records are kept; cash actually handed back is still on the Cash closing screen.
+const isVoid = (d, x) => d.cancelledBillIds.has(x.bill_id ?? x.id);
+
 export function salesSummary(d) {
-  const bills = d.bills;
+  const bills = d.bills.filter((b) => !isVoid(d, b));
+  const cancelledBills = d.bills.filter((b) => isVoid(d, b));
   const gross = sum(bills, (b) => b.subtotal);
   const discounts = sum(bills, (b) => b.discount);
-  const refunds = sum(d.refunds, (r) => r.amount);
-  const cancelledInPeriod = d.refunds.filter((r) => r.type === 'cancel').length;
-  const activeBills = bills.filter((b) => !d.cancelledBillIds.has(b.id));
+  const refunds = sum(d.refunds.filter((r) => !isVoid(d, r)), (r) => r.amount);
+  const activeBills = bills;
   const net = gross - discounts - refunds;
-  const salePays = d.payments.filter((p) => p.kind === 'sale');
+  const livePays = d.payments.filter((p) => !p.bill_id || !isVoid(d, p));
+  const salePays = livePays.filter((p) => p.kind === 'sale');
   const byMethod = (m, list = salePays) => sum(list.filter((p) => p.method === m), (p) => p.amount);
-  const refundPays = d.payments.filter((p) => p.kind === 'refund');
+  const refundPays = livePays.filter((p) => p.kind === 'refund');
   const repayments = d.payments.filter((p) => p.kind === 'repayment');
   return {
     gross, discounts, refunds, net,
@@ -46,7 +52,8 @@ export function salesSummary(d) {
     bill_count: bills.length,
     quick_count: bills.filter((b) => b.kind === 'quick').length,
     active_bill_count: activeBills.length,
-    cancelled_count: cancelledInPeriod,
+    cancelled_count: cancelledBills.length,
+    cancelled_value: sum(cancelledBills, (b) => b.total),
     avg_order: activeBills.length ? Math.round(net / activeBills.length) : 0,
     by_method: { cash: byMethod('cash'), upi: byMethod('upi'), credit: byMethod('credit'), other: byMethod('other') },
     refunds_by_method: { cash: -byMethod('cash', refundPays), upi: -byMethod('upi', refundPays), credit: -byMethod('credit', refundPays), other: -byMethod('other', refundPays) },
@@ -160,8 +167,8 @@ export function productSales(d) {
 export function series(d, keys, bucket) {
   const rows = new Map(keys.map((k) => [k, { key: k, gross: 0, discounts: 0, refunds: 0, net: 0, cogs: 0, expenses: 0, bills: 0, gross_profit: 0, operating_profit: 0 }]));
   const at = (date) => rows.get(bucket(date));
-  for (const b of d.bills) { const r = at(b.business_date); if (r) { r.gross += b.subtotal; r.discounts += b.discount; r.bills++; } }
-  for (const x of d.refunds) { const r = at(x.business_date); if (r) r.refunds += x.amount; }
+  for (const b of d.bills) { if (isVoid(d, b)) continue; const r = at(b.business_date); if (r) { r.gross += b.subtotal; r.discounts += b.discount; r.bills++; } }
+  for (const x of d.refunds) { if (isVoid(d, x)) continue; const r = at(x.business_date); if (r) r.refunds += x.amount; }
   for (const i of d.bill_items) { const r = at(i.business_date); if (r) r.cogs += i.cost_total; }
   for (const m of d.inventory_movements) {
     const r = at(m.business_date); if (!r) continue;
